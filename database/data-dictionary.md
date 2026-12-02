@@ -35,6 +35,12 @@
 
 ## 4. AI database
 
+DD-401 dùng Flyway `V001__ai_jobs.sql` để tạo `ai.ai_job`. Job lưu snapshot input, SHA-256, requested_by,
+correlation_id, trạng thái QUEUED/RUNNING/SUCCEEDED/FAILED và thời điểm bắt đầu/kết thúc.
+Unique `(tenant_id, job_type, subject_id, input_hash)` chống tạo lại logical job; input_hash gồm operation,
+subject và người được đại diện, không gồm correlation ID. Constraint kiểm tra trạng thái/timestamp/output/error
+nhất quán. Claim/complete khóa dòng theo tenant. Prompt/model/usage và result event được bổ sung ở task sau.
+
 `ai_job.input_payload` có thể chứa nội dung ticket và là dữ liệu nhạy cảm. Áp dụng retention 30 ngày
 hoặc che dữ liệu sau khi kết thúc, nhưng giữ hash/metric. `prompt_template` là dữ liệu audit cấu hình,
 không được hard-delete sau khi dùng. `model_usage` không chứa raw prompt/output.

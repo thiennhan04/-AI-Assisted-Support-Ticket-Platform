@@ -42,7 +42,9 @@ com.portfolio.ai
 AI Orchestrator tự kiểm tra access token người dùng dùng RS256 bằng JWKS của Identity, rồi ánh xạ các claim
 `sub`, `tid` và `roles` đã được xác minh vào `com.portfolio.ai.application.AuthenticatedPrincipal`. API
 quản trị prompt có thể dùng các role authority từ principal này. Access token người dùng bị từ chối tại
-`/internal/**`; lời gọi từ AI Worker chưa khả dụng cho đến khi cơ chế định danh service riêng được triển khai.
+`/internal/**`. DD-401 xác minh service JWT riêng từ Identity: subject `ai-worker`, audience `ai-internal`,
+scope `ai:jobs`, cùng delegation `tid`/`principal_id`/`roles`. Identity chỉ cấp token này cho Worker có
+credential hợp lệ và tenant nằm trong allowlist; token có thời hạn 5 phút, không dùng để gọi public API.
 
 ## 3. Internal endpoint
 
@@ -57,6 +59,21 @@ Response: `200` nếu job giống hệt đã ở trạng thái kết thúc, `202
 ### `GET /internal/v1/ai-jobs/{id}`
 
 Chỉ dùng để đối soát. Không polling trong luồng event thông thường.
+
+DD-401 đã triển khai hai endpoint trên và migration AI V001. Request tenantId/requestedBy phải khớp
+delegation đã ký. GET giới hạn cả tenant và người yêu cầu. Snapshot input tối đa 64 KiB, không trả trong response.
+Hash sắp thứ tự field JSON đệ quy, gồm operation/subject/requestedBy, không gồm jobId/correlationId.
+Unique logical input theo design trả canonical job ngay cả khi caller dùng ID khác; dùng Location trả về.
+Job chuyển QUEUED -> RUNNING -> SUCCEEDED/FAILED; FAILED là terminal, POST không tự chạy lại.
+Chưa có runner hoặc gọi model trong DD-401; DD-402/403 nối execution, DD-404/501 hoàn thiện retry/recovery.
+Contract: [AI job internal API](../contracts/ai-jobs-internal.openapi.yaml).
+Hướng dẫn đọc source và Postman: [DD-401](../implementation/dd-401-ai-job-lifecycle.md).
+
+DD-401 dùng cấu trúc đơn giản Controller -> AiJobService -> AiJobSpringDataRepository -> AiJob.
+AiJob là JPA entity chứa luôn quy tắc trạng thái, không tách thêm domain/entity mapping hoặc repository adapter.
+Service giữ transaction, tenant/delegation check và xử lý unique conflict. Entity dùng Persistable để UUID
+do client cấp vẫn được insert-only; private field/getter và method nghiệp vụ bảo vệ snapshot input.
+Port/adapter vẫn dành cho tích hợp model/Knowledge khi có nhu cầu ở các task sau.
 
 ## 4. Loại job
 

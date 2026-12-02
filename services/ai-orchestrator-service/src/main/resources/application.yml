@@ -1,6 +1,18 @@
 spring:
   application:
     name: ai-orchestrator-service
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+      use-big-decimal-for-floats: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  data:
+    redis:
+      repositories:
+        enabled: false
 
 server:
   port: 8083
@@ -10,3 +22,18 @@ security:
     issuer: ${JWT_ISSUER:http://localhost:8081}
     audience: ${JWT_AUDIENCE:ticket-platform}
     jwk-set-uri: ${JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+  service-jwt:
+    issuer: ${SERVICE_JWT_ISSUER:http://localhost:8081}
+    audience: ai-internal
+    jwk-set-uri: ${SERVICE_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+
+management:
+  health:
+    rabbit:
+      enabled: false
+    redis:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health,info

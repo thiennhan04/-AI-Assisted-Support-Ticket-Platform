@@ -2,6 +2,7 @@ package com.portfolio.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -96,6 +97,13 @@ class IdentityLoginIT {
         registry.add("identity.login-protection.failure-delay-max", () -> "PT0S");
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
         registry.add("debug", () -> "false");
+        registry.add("identity.service-client.enabled", () -> "true");
+        registry.add(
+                "identity.service-client.password-hash",
+                () ->
+                        new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(4)
+                                .encode("WorkerTestSecret123!"));
+        registry.add("identity.service-client.tenant-ids", ACME_ID::toString);
     }
 
     @Autowired MockMvc mvc;
@@ -122,6 +130,101 @@ class IdentityLoginIT {
                 "INSERT INTO identity.user_role(tenant_id, user_id, role) VALUES (?, ?, 'AGENT')",
                 ACME_ID,
                 ACME_USER_ID);
+    }
+
+    @Test
+    void workerCredentialIssuesShortLivedDelegationWithSeparateAudienceAndScope() throws Exception {
+        var body = "{\"tenantId\":\"" + ACME_ID + "\",\"requestedBy\":\"" + ACME_USER_ID + "\"}";
+        var result =
+                mvc.perform(
+                                post("/internal/v1/service-tokens")
+                                        .with(httpBasic("ai-worker", "WorkerTestSecret123!"))
+                                        .contentType("application/json")
+                                        .content(body))
+                        .andExpect(status().isOk())
+                        .andExpect(header().string("Cache-Control", "no-store"))
+                        .andExpect(jsonPath("$.expiresIn").value(300))
+                        .andExpect(jsonPath("$.refreshToken").doesNotExist())
+                        .andReturn();
+        var response = objectMapper.readTree(result.getResponse().getContentAsString());
+        var encoded = response.get("accessToken").asText();
+        var token = com.nimbusds.jwt.SignedJWT.parse(encoded);
+        var jwksResponse =
+                mvc.perform(get("/.well-known/jwks.json"))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        var publicKey =
+                com.nimbusds.jose.jwk.JWKSet.parse(jwksResponse)
+                        .getKeyByKeyId("integration-key")
+                        .toRSAKey()
+                        .toRSAPublicKey();
+        assertThat(token.verify(new com.nimbusds.jose.crypto.RSASSAVerifier(publicKey))).isTrue();
+        var claims = token.getJWTClaimsSet();
+        assertThat(claims.getSubject()).isEqualTo("ai-worker");
+        assertThat(claims.getAudience()).containsExactly("ai-internal");
+        assertThat(claims.getStringClaim("scope")).isEqualTo("ai:jobs");
+        assertThat(claims.getStringClaim("tid")).isEqualTo(ACME_ID.toString());
+        assertThat(claims.getStringClaim("principal_id")).isEqualTo(ACME_USER_ID.toString());
+        assertThat(claims.getStringListClaim("roles")).containsExactly("AGENT");
+        assertThat(claims.getExpirationTime().toInstant())
+                .isEqualTo(claims.getIssueTime().toInstant().plusSeconds(300));
+        assertThatThrownBy(() -> jwtDecoder.decode(encoded))
+                .isInstanceOf(org.springframework.security.oauth2.jwt.JwtValidationException.class);
+    }
+
+    @Test
+    void serviceTokenEndpointRejectsInvalidCredentialUnknownUserAndUnlistedTenant()
+            throws Exception {
+        var body = "{\"tenantId\":\"" + ACME_ID + "\",\"requestedBy\":\"" + ACME_USER_ID + "\"}";
+        mvc.perform(
+                        post("/internal/v1/service-tokens")
+                                .with(httpBasic("ai-worker", "wrong"))
+                                .contentType("application/json")
+                                .content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(
+                        post("/internal/v1/service-tokens")
+                                .with(httpBasic("ai-worker", "WorkerTestSecret123!"))
+                                .contentType("application/json")
+                                .content(body.replace(ACME_ID.toString(), GLOBEX_ID.toString())))
+                .andExpect(status().isForbidden());
+        mvc.perform(
+                        post("/internal/v1/service-tokens")
+                                .with(httpBasic("ai-worker", "WorkerTestSecret123!"))
+                                .contentType("application/json")
+                                .content(
+                                        body.replace(
+                                                ACME_USER_ID.toString(),
+                                                UUID.randomUUID().toString())))
+                .andExpect(status().isForbidden());
+        jdbc.update("UPDATE identity.app_user SET status = 'DISABLED' WHERE id = ?", ACME_USER_ID);
+        mvc.perform(
+                        post("/internal/v1/service-tokens")
+                                .with(httpBasic("ai-worker", "WorkerTestSecret123!"))
+                                .contentType("application/json")
+                                .content(body))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void userAccessTokenCannotMintServiceToken() throws Exception {
+        var loginResult =
+                mvc.perform(login("acme", "agent@example.com", PASSWORD))
+                        .andExpect(status().isOk())
+                        .andReturn();
+        var userToken =
+                objectMapper
+                        .readTree(loginResult.getResponse().getContentAsString())
+                        .get("accessToken")
+                        .asText();
+        var body = "{\"tenantId\":\"" + ACME_ID + "\",\"requestedBy\":\"" + ACME_USER_ID + "\"}";
+        mvc.perform(
+                        post("/internal/v1/service-tokens")
+                                .header("Authorization", "Bearer " + userToken)
+                                .contentType("application/json")
+                                .content(body))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

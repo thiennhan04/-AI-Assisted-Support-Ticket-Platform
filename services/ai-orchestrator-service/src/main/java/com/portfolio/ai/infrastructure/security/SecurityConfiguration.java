@@ -1,8 +1,11 @@
 package com.portfolio.ai.infrastructure.security;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -48,6 +51,40 @@ public class SecurityConfiguration {
     }
 
     @Bean
+    @Order(1)
+    SecurityFilterChain internalSecurityFilterChain(
+            HttpSecurity http,
+            @Value("${security.service-jwt.issuer}") String issuer,
+            @Value("${security.service-jwt.jwk-set-uri}") String jwksUri,
+            @Value("${security.service-jwt.audience}") String audience)
+            throws Exception {
+        var decoder =
+                NimbusJwtDecoder.withJwkSetUri(jwksUri)
+                        .jwsAlgorithm(SignatureAlgorithm.RS256)
+                        .build();
+        var validators =
+                new DelegatingOAuth2TokenValidator<Jwt>(
+                        JwtValidators.createDefaultWithIssuer(issuer),
+                        new ServiceJwtClaimsValidator(audience));
+        decoder.setJwtValidator(validators);
+        return http.securityMatcher("/internal/**")
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(
+                        session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(
+                        requests ->
+                                requests.requestMatchers(HttpMethod.POST, "/internal/v1/ai-jobs")
+                                        .hasAuthority("SCOPE_ai:jobs")
+                                        .requestMatchers(HttpMethod.GET, "/internal/v1/ai-jobs/*")
+                                        .hasAuthority("SCOPE_ai:jobs")
+                                        .anyRequest()
+                                        .denyAll())
+                .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt.decoder(decoder)))
+                .build();
+    }
+
+    @Bean
+    @Order(2)
     SecurityFilterChain securityFilterChain(
             HttpSecurity http, PlatformJwtAuthenticationConverter converter) throws Exception {
         return http.csrf(csrf -> csrf.disable())

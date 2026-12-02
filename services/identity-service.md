@@ -38,6 +38,15 @@ Dependency hướng vào trong: `api -> application -> domain`; infrastructure h
 
 ## 3. Endpoint
 
+### `POST /internal/v1/service-tokens`
+
+DD-401 bổ sung service credential cho AI Worker. Endpoint tắt mặc định; khi bật chỉ nhận Basic credential
+của `ai-worker`, secret lưu dạng bcrypt và tenant có allowlist rõ ràng. Body gồm tenantId/requestedBy;
+Identity kiểm tra user thuộc tenant và còn đủ điều kiện đăng nhập trước khi ký delegation 5 phút.
+Token có audience `ai-internal`, scope `ai:jobs`, không có refresh token; user JWT không gọi được endpoint.
+Private key không rời Identity. Ngoài localhost phải dùng TLS/private network.
+Xem [cấu hình và ví dụ](../implementation/dd-401-ai-job-lifecycle.md).
+
 ### `POST /v1/auth/login`
 
 Request: `{ "tenantCode": "acme", "email": "agent@example.com", "password": "..." }`.

@@ -41,4 +41,24 @@ public class JwtAccessTokenIssuer implements AccessTokenIssuer {
         var token = encoder.encode(JwtEncoderParameters.from(header, claims));
         return new IssuedAccessToken(token.getTokenValue(), properties.accessTtl().toSeconds());
     }
+
+    @Override
+    public IssuedAccessToken issueService(UserAccount user, java.time.Instant issuedAt) {
+        var header = JwsHeader.with(SignatureAlgorithm.RS256).keyId(properties.keyId()).build();
+        var claims =
+                JwtClaimsSet.builder()
+                        .issuer(properties.issuer())
+                        .audience(java.util.List.of("ai-internal"))
+                        .subject("ai-worker")
+                        .id(UUID.randomUUID().toString())
+                        .issuedAt(issuedAt)
+                        .expiresAt(issuedAt.plusSeconds(300))
+                        .claim("scope", "ai:jobs")
+                        .claim("tid", user.tenantId().toString())
+                        .claim("principal_id", user.id().toString())
+                        .claim("roles", user.roles().stream().map(Role::name).sorted().toList())
+                        .build();
+        var token = encoder.encode(JwtEncoderParameters.from(header, claims));
+        return new IssuedAccessToken(token.getTokenValue(), 300);
+    }
 }

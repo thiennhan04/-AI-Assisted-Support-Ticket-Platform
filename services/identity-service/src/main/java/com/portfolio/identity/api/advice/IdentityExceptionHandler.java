@@ -19,6 +19,17 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class IdentityExceptionHandler {
 
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    ResponseEntity<ProblemDetail> forbidden(HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(
+                        problem(
+                                request,
+                                HttpStatus.FORBIDDEN,
+                                "SERVICE_DELEGATION_FORBIDDEN",
+                                "Service delegation is not permitted"));
+    }
+
     @ExceptionHandler(AuthInvalidCredentialsException.class)
     ResponseEntity<ProblemDetail> invalidCredentials(HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)

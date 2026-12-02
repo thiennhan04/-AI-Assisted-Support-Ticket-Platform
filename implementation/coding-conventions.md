@@ -2,11 +2,13 @@
 
 ## 1. Phân tầng
 
-- Controller ánh xạ transport DTO sang application command và không chứa business logic.
-- Application service xác định transaction boundary và điều phối domain/port.
-- Domain object bảo vệ invariant và không phụ thuộc Spring/JPA khi hợp lý.
-- Infrastructure triển khai port cho persistence, broker, storage và model provider.
-- Có thể tách JPA entity khỏi domain model để giữ ranh giới nghiêm ngặt; trong phạm vi portfolio, một aggregate entity được kiểm soát tốt vẫn chấp nhận được.
+- Với chức năng mới, mặc định dùng luồng đơn giản: Controller -> Service -> Spring Data Repository -> Entity.
+- Controller nhận request DTO, validate và trả response DTO; không chứa business logic. Có thể truyền request DTO trực tiếp vào service. Chỉ thêm command khi nó có mục đích riêng, không sao chép DTO chỉ để thêm một tầng.
+- Service điều phối nghiệp vụ, phân quyền và xác định transaction boundary; được inject Spring Data repository trực tiếp.
+- Entity có thể đồng thời là domain model, chứa các quy tắc như start/succeed/fail. Dùng field private, không mở setter tùy ý; tạo mới bằng factory và thay đổi bằng method nghiệp vụ.
+- Không tách domain model/entity, repository port/adapter và mapper chỉ theo thói quen. Chỉ tách khi có nhu cầu cụ thể và giải thích được lợi ích ở thời điểm hiện tại.
+- Vẫn dùng port/adapter cho tích hợp bên ngoài như model provider, object storage hoặc HTTP client khi cần cô lập thư viện và fake trong test.
+- DD-401 áp dụng convention đơn giản này. Các service cũ được giữ nguyên cho đến khi có task refactor riêng; không đổi cả dự án trong một task chức năng.
 
 ## 2. Cách đặt tên
 
@@ -14,7 +16,7 @@
 - Result/query: `TicketDetail`, `TicketPageQuery`.
 - Port: tên capability, ví dụ `LanguageModelPort`, `KnowledgeSearchPort`.
 - Adapter: `<Technology><Capability>Adapter`, ví dụ `JpaTicketRepositoryAdapter`, `JpaTicketHistoryRepositoryAdapter`, `SpringAiLanguageModelAdapter`.
-- Framework repository giữ framework trong tên, ví dụ `TicketSpringDataRepository`; chỉ infrastructure adapter được inject chúng.
+- Framework repository giữ framework trong tên, ví dụ `AiJobSpringDataRepository`; service có thể inject trực tiếp trong cấu trúc đơn giản. Không tạo thêm một interface chỉ lặp lại các method đó.
 - Event: thì quá khứ và có version, ví dụ `TicketCreatedV1`.
 - Error code: uppercase snake case ổn định.
 
@@ -32,6 +34,10 @@ public TicketId handle(CreateTicketCommand command, Principal principal) {
 ```
 
 Không publish trực tiếp tới RabbitMQ bên trong transaction này.
+
+Ví dụ trên minh họa transaction nghiệp vụ; command/repository port trong các module cũ không phải lớp bắt buộc cho chức năng mới.
+Nếu xử lý cạnh tranh bằng unique constraint, phải kết thúc transaction insert thất bại trước khi đọc record bên thắng trong transaction mới.
+Entity dùng UUID do client cấp phải nhận diện đúng trạng thái mới, chẳng hạn `Persistable.isNew()`, để `saveAndFlush` insert thay vì merge đè record có sẵn.
 
 ## 4. Repository an toàn theo tenant
 

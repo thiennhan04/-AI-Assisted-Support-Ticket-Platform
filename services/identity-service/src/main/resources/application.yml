@@ -12,6 +12,10 @@ spring:
     open-in-view: false
 
 identity:
+  service-client:
+    enabled: ${SERVICE_CLIENT_ENABLED:false}
+    password-hash: ${WORKER_CLIENT_PASSWORD_HASH:}
+    tenant-ids: ${WORKER_CLIENT_TENANT_IDS:}
   jwt:
     issuer: ${JWT_ISSUER:http://localhost:8081}
     audience: ${JWT_AUDIENCE:ticket-platform}

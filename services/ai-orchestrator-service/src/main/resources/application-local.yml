@@ -1,0 +1,5 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/ai_db}
+    username: ${DB_USERNAME:ai_service}
+    password: ${DB_PASSWORD:local-ai-db}

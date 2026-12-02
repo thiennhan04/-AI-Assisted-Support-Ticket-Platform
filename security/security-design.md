@@ -20,6 +20,10 @@
   scope knowledge:search; tenant/principal/roles phải được issuer ký trong tid/principal_id/roles.
   Body chỉ được lặp lại đúng delegation, không tự chọn tenant hoặc nâng role. Identity hiện chưa phát hành
   delegation token; issuer/workload credential được tích hợp khi nối service-to-service.
+- DD-401 cấp delegation token riêng cho Worker gọi AI job: audience ai-internal, subject ai-worker,
+  scope ai:jobs, tid/principal_id/roles, TTL 300 giây. Endpoint cấp token tắt mặc định, bật với bcrypt
+  credential và tenant allowlist; kiểm tra user còn đủ điều kiện đăng nhập. Không cấp token Knowledge
+  search trong luồng này. Worker là trusted backend, không chuyển credential vào browser; cần TLS ngoài localhost.
 - Signing private key chỉ tồn tại trong secret store của Identity Service.
 - Khi rotate key, public key hiện tại và trước đó cùng tồn tại đến khi hết TTL token tối đa.
 

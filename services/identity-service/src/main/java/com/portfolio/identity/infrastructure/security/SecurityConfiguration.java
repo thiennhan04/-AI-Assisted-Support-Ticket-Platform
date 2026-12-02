@@ -5,12 +5,18 @@ import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.portfolio.identity.infrastructure.config.JwtProperties;
+import com.portfolio.identity.infrastructure.config.ServiceClientProperties;
 import java.util.ArrayList;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.User;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
@@ -21,9 +27,11 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
+@EnableConfigurationProperties(ServiceClientProperties.class)
 public class SecurityConfiguration {
 
     @Bean
@@ -79,6 +87,39 @@ public class SecurityConfiguration {
     }
 
     @Bean
+    @Order(1)
+    SecurityFilterChain serviceTokenSecurityFilterChain(
+            HttpSecurity http, ServiceClientProperties client, PasswordEncoder encoder)
+            throws Exception {
+        http.securityMatcher("/internal/**");
+        http.csrf(csrf -> csrf.disable());
+        http.sessionManagement(
+                session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+        if (client.enabled()) {
+            var worker =
+                    User.withUsername("ai-worker")
+                            .password(client.passwordHash())
+                            .authorities("SERVICE_TOKEN_ISSUE")
+                            .build();
+            var users = new InMemoryUserDetailsManager(worker);
+            var authentication = new DaoAuthenticationProvider(users);
+            authentication.setPasswordEncoder(encoder);
+            http.authenticationProvider(authentication);
+            http.httpBasic(Customizer.withDefaults());
+            http.authorizeHttpRequests(
+                    requests ->
+                            requests.requestMatchers(HttpMethod.POST, "/internal/v1/service-tokens")
+                                    .hasAuthority("SERVICE_TOKEN_ISSUE")
+                                    .anyRequest()
+                                    .denyAll());
+        } else {
+            http.authorizeHttpRequests(requests -> requests.anyRequest().denyAll());
+        }
+        return http.build();
+    }
+
+    @Bean
+    @Order(2)
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http.csrf(csrf -> csrf.disable())
                 .sessionManagement(

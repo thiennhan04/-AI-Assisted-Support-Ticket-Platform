@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: AI-Assisted Support Ticket Platform API
   version: 1.0.0
-  description: External API contract. Internal service APIs are documented in service detail designs.
+  description: External API contract. AI job internal APIs are defined separately in ai-jobs-internal.openapi.yaml.
 servers:
   - url: http://localhost:8080
 security:

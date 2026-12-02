@@ -1,10 +1,10 @@
 # Theo dõi task triển khai
 
-Cập nhật lần cuối: 2026-10-24
+Cập nhật lần cuối: 2026-12-02
 
-                                                                                          Milestone hiện tại: **DD-304 - Thay thế và xóa phiên bản**
+Milestone hiện tại: **DD-401 - Vòng đời AI job**
 
-Hoàn thành: **10/24 task (42%)**
+Hoàn thành: **13/24 task (54%)**
 
 File này theo dõi trạng thái bàn giao. Xem `backlog.md` để biết yêu cầu và acceptance criteria gốc; không thay thế các yêu cầu đó bằng bản tóm tắt này.
 
@@ -17,9 +17,25 @@ File này theo dõi trạng thái bàn giao. Xem `backlog.md` để biết yêu 
 
 ## Task hiện tại
 
+### DD-401 - Vòng đời AI job
+
+Trạng thái: `[~]` Đã triển khai và kiểm thử thành công ngày 2026-12-01; bàn giao commit ngày 2026-12-02, chưa push.
+
+- [x] POST/GET internal job, tenant và requestedBy khớp delegation đã ký.
+- [x] SHA-256 input chuẩn hóa, replay và unique constraint chống hai request cạnh tranh.
+- [x] QUEUED/RUNNING/SUCCEEDED/FAILED, claim một lần, completion idempotent.
+- [x] Identity cấp service JWT 5 phút cho Worker có bcrypt credential và tenant allowlist; tắt mặc định.
+- [x] Migration AI V001, entity/repository JPA trực tiếp, profile local và contract internal riêng.
+- [x] Refactor theo convention đơn giản: bỏ repository port/adapter/entity mapping; giữ API/schema; verify lại 22 unit/security + 15 IT thành công.
+- [x] Clean verify toàn monorepo thành công; Orchestrator cuối cùng 22 unit/security + 15 IT, Identity 10 unit + 18 IT.
+- [x] Bàn giao commit theo yêu cầu ngày 2026-12-02.
+- [ ] Push khi người dùng yêu cầu.
+
+Ghi chú: [DD-401](dd-401-ai-job-lifecycle.md). Chưa có runner/model/consumer, job mới ở QUEUED.
+
 ### DD-304 - Thay thế và xóa phiên bản
 
-Trạng thái: `[~]` Đã triển khai và clean verify thành công ngày 2026-10-24; chưa commit/push.
+Trạng thái: `[x]` Đã kiểm thử, commit/push `8ebe123`.
 
 - [x] POST /documents/{id}/versions nhận file, ADMIN cùng tenant và If-Match bắt buộc.
 - [x] Giữ active version cũ khi bản mới QUEUED/PROCESSING/FAILED; chống hai replacement cùng version.
@@ -29,14 +45,14 @@ Trạng thái: `[~]` Đã triển khai và clean verify thành công ngày 2026-
 - [x] V006 thêm file_name theo version, SUPERSEDED và các cột cleanup; giữ metadata tombstone.
 - [x] Bổ sung activeVersionId/documentStatus, cập nhật OpenAPI, event schema và hướng dẫn Postman.
 - [x] Clean verify Knowledge/shared libs pass: 60 unit/security test và 29 integration test PostgreSQL/MinIO thật.
-- [ ] Commit/push khi người dùng yêu cầu.
+- [x] Commit/push `8ebe123`.
 
 Ghi chú: [DD-304](dd-304-document-lifecycle.md). Workflow prepare/index vẫn chờ nối event ở DD-501;
 cleanup có scheduler riêng chạy được không cần RabbitMQ.
 
 ### DD-303 - Embedding và vector search
 
-Trạng thái: `[~]` Đã triển khai và clean verify thành công ngày 2026-10-18; bàn giao commit DD-303 ngày 2026-10-23, chưa push.
+Trạng thái: `[x]` Đã kiểm thử, commit/push `efef3ba`.
 
 - [x] Fake embedding local và HTTP adapter thật, cùng contract vector 1.536 chiều.
 - [x] Index theo batch 64, kiểm tra toàn bộ kết quả rồi activate nguyên tử; retry không lưu vector dở dang.
@@ -45,13 +61,13 @@ Trạng thái: `[~]` Đã triển khai và clean verify thành công ngày 2026-
 - [x] Fixture Recall@5 và test batch lỗi, vector sai, identity giả mạo, ACL và rollback.
 - [x] Clean verify Knowledge/shared libs pass: 56 unit/security test và 19 integration test với PostgreSQL/MinIO thật.
 - [x] Recall@5 fixture fake đạt 1.0; kiểm chứng migration V001→V005 và sửa lazy-loading của DD-302.
-- [ ] Commit/push khi người dùng yêu cầu.
+- [x] Commit/push `efef3ba`.
 
 Ghi chú: [DD-303](dd-303-embedding-search.md). Chưa cấp service token từ Identity; workflow tự động nối ở DD-501.
 
 ### DD-302 - Trích xuất và chia chunk
 
-Trạng thái: `[~]` Commit b2ed80c chưa push. Đã kiểm chứng integration test ngày 2026-10-18 và sửa truy vấn lazy-loading trong thay đổi DD-303.
+Trạng thái: `[x]` Commit/push `b2ed80c`. Đã kiểm chứng integration test ngày 2026-10-18 và sửa truy vấn lazy-loading trong thay đổi DD-303.
 
 - [x] PDF/DOCX/TXT extractor, giữ trang/heading khi có thông tin và chuẩn hóa Unicode/khoảng trắng.
 - [x] Chunker CL100K_BASE mục tiêu 700 token, overlap tối đa 100, trần 1.000; checksum xác định.
@@ -61,7 +77,7 @@ Trạng thái: `[~]` Commit b2ed80c chưa push. Đã kiểm chứng integration 
 - [x] Unit test Knowledge pass 42 test; clean test toàn monorepo pass 67 test ngày 2026-10-10.
 - [x] Root verify -DskipITs pass: compiler/Enforcer/formatter/unit test/đóng gói; chưa phải full verify.
 - [x] Integration test PostgreSQL/MinIO đã pass cùng DD-303 ngày 2026-10-18; EntityGraph/join fetch tải version trước khi đọc field.
-- [ ] Commit/push khi người dùng yêu cầu.
+- [x] Commit/push `b2ed80c`.
 
 Ghi chú: [DD-302](dd-302-extraction-chunking.md). Chưa thêm public API; nối event ở DD-501, embedding ở DD-303.
 
@@ -137,17 +153,17 @@ Tiến độ: **4/4**
 | Trạng thái | Task | Kết quả dự kiến | Commit |
 |---|---|---|---|
 | [x] | DD-301 Luồng upload | Multipart/MinIO/outbox; IT V003 đã pass | 00e219f |
-| [~] | DD-302 Trích xuất và chia chunk | Extractor/chunker/JPA; IT đã pass cùng bản sửa lazy-loading ở DD-303 | b2ed80c; chưa push |
-| [~] | DD-303 Embedding và vector search | Fake/HTTP embedding, pgvector/ACL/service JWT; clean verify pass | Commit DD-303 ngày 2026-10-23; chưa push |
-| [~] | DD-304 Thay thế/xóa phiên bản | Replacement/delete, activation outbox và cleanup lease/retry; clean verify pass | Chưa commit |
+| [x] | DD-302 Trích xuất và chia chunk | Extractor/chunker/JPA; IT đã pass cùng bản sửa lazy-loading ở DD-303 | b2ed80c |
+| [x] | DD-303 Embedding và vector search | Fake/HTTP embedding, pgvector/ACL/service JWT; clean verify pass | efef3ba |
+| [x] | DD-304 Thay thế/xóa phiên bản | Replacement/delete, activation outbox và cleanup lease/retry; clean verify pass | 8ebe123 |
 
-Tiến độ: **1/4**
+Tiến độ: **4/4**
 
 ## Epic 4 - AI orchestration
 
 | Trạng thái | Task | Kết quả dự kiến | Commit |
 |---|---|---|---|
-| [ ] | DD-401 Vòng đời AI job | Job idempotent, input hash và state machine | - |
+| [~] | DD-401 Vòng đời AI job | Job idempotent, input hash, state machine và service credential | Commit ngày 2026-12-02; chưa push |
 | [ ] | DD-402 Phân tích ticket | Prompt có version và structured output đã kiểm tra | - |
 | [ ] | DD-403 Bản nháp dựa trên tri thức | Knowledge retrieval và citation đã xác minh | - |
 | [ ] | DD-404 Khả năng phục hồi/chi phí provider | Timeout, retry, circuit breaker và budget | - |

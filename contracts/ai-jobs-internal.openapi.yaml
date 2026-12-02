@@ -1,0 +1,148 @@
+openapi: 3.0.3
+info:
+  title: AI Job Internal API
+  version: 1.0.0
+  description: DD-401 service-only job lifecycle. Model execution is implemented in later tasks.
+servers:
+  - url: http://localhost:8083
+security:
+  - serviceJwt: []
+paths:
+  /internal/v1/service-tokens:
+    servers:
+      - url: http://localhost:8081
+    post:
+      operationId: issueWorkerServiceToken
+      description: Disabled by default. An allowlisted Worker credential may delegate an active user in an explicitly configured tenant. Use TLS outside localhost.
+      security:
+        - workerBasic: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tenantId, requestedBy]
+              properties:
+                tenantId: {type: string, format: uuid}
+                requestedBy: {type: string, format: uuid}
+      responses:
+        '200':
+          description: RS256 token, subject ai-worker, audience ai-internal, scope ai:jobs, signed tid/principal_id/roles; no refresh token
+          headers:
+            Cache-Control: {schema: {type: string, example: no-store}}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accessToken, tokenType, expiresIn]
+                properties:
+                  accessToken: {type: string}
+                  tokenType: {type: string, enum: [Bearer]}
+                  expiresIn: {type: integer, example: 300}
+        '400': {description: Invalid request}
+        '401': {description: Invalid or missing Worker credential}
+        '403': {description: Disabled endpoint or delegation not permitted}
+  /internal/v1/ai-jobs:
+    post:
+      operationId: createOrReplayAiJob
+      description: Tenant and requestedBy must match signed delegation. Same ID with changed operation/input/user returns 409. Equivalent logical input with a different ID returns the existing canonical job ID. Correlation ID is not part of identity; the original value is retained.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateAiJobRequest'}
+      responses:
+        '200':
+          description: Identical job already terminal, including FAILED; no automatic restart
+          headers:
+            Location: {schema: {type: string}}
+            Cache-Control: {schema: {type: string, example: no-store}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AiJobResponse'}
+        '202':
+          description: Job durably QUEUED or already RUNNING; not a claim of successful execution
+          headers:
+            Location: {schema: {type: string}}
+            Cache-Control: {schema: {type: string, example: no-store}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AiJobResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {description: Missing or invalid service JWT; user JWTs are rejected}
+        '403': {description: Missing ai:jobs scope or mismatched signed delegation}
+        '409': {description: Conflicting request identity or unavailable job ID}
+        '413': {description: Serialized input exceeds 64 KiB}
+        '503': {description: Persistence unavailable; retry with the same identity}
+  /internal/v1/ai-jobs/{id}:
+    get:
+      operationId: reconcileAiJob
+      description: Reconciliation only. Requires the same signed tenant and delegated user. Not intended for ordinary event-flow polling.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Stored job without sensitive input payload
+          headers:
+            Cache-Control: {schema: {type: string, example: no-store}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AiJobResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {description: Invalid or missing service JWT}
+        '403': {description: Missing ai:jobs scope}
+        '404': {description: Job not found in the delegated tenant/user scope}
+        '503': {description: Persistence unavailable}
+components:
+  securitySchemes:
+    serviceJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    workerBasic:
+      type: http
+      scheme: basic
+  responses:
+    BadRequest:
+      description: Invalid request; unknown fields, duplicate JSON keys, excessive nesting and malformed identifiers are rejected
+  schemas:
+    CreateAiJobRequest:
+      type: object
+      additionalProperties: false
+      required: [jobId, tenantId, jobType, subjectType, subjectId, input, requestedBy, correlationId]
+      properties:
+        jobId: {type: string, format: uuid}
+        tenantId: {type: string, format: uuid}
+        jobType: {type: string, enum: [ANALYZE_TICKET, DRAFT_REPLY]}
+        subjectType: {type: string, enum: [TICKET]}
+        subjectId: {type: string, format: uuid}
+        input:
+          type: object
+          minProperties: 1
+          additionalProperties: true
+          description: At most 64 KiB after JSON serialization. Task-specific input schema is added in DD-402/DD-403.
+        requestedBy: {type: string, format: uuid}
+        correlationId: {type: string, pattern: '^[A-Za-z0-9._:-]{1,128}$'}
+    AiJobResponse:
+      type: object
+      required: [jobId, tenantId, jobType, subjectType, subjectId, status, requestedBy, correlationId, attemptCount, createdAt]
+      properties:
+        jobId: {type: string, format: uuid}
+        tenantId: {type: string, format: uuid}
+        jobType: {type: string, enum: [ANALYZE_TICKET, DRAFT_REPLY]}
+        subjectType: {type: string, enum: [TICKET]}
+        subjectId: {type: string, format: uuid}
+        status: {type: string, enum: [QUEUED, RUNNING, SUCCEEDED, FAILED]}
+        requestedBy: {type: string, format: uuid}
+        correlationId: {type: string}
+        attemptCount: {type: integer, minimum: 0}
+        output: {type: object, nullable: true, additionalProperties: true}
+        errorCode: {type: string, nullable: true}
+        createdAt: {type: string, format: date-time}
+        startedAt: {type: string, format: date-time, nullable: true}
+        completedAt: {type: string, format: date-time, nullable: true}
