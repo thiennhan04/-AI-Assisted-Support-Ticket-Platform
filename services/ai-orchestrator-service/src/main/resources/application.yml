@@ -1,4 +1,13 @@
 spring:
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
   application:
     name: ai-orchestrator-service
   jackson:
@@ -16,6 +25,12 @@ spring:
 
 server:
   port: 8083
+
+ai:
+  model:
+    provider: fake
+  results:
+    enabled: ${AI_RESULTS_ENABLED:false}
 
 security:
   jwt:

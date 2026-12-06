@@ -35,11 +35,23 @@
 
 ## 4. AI database
 
+Ngày 2 bổ sung Flyway AI V002 và Ticket V005. `ai.prompt_template` có ACTIVE theo tenant hoặc mặc định;
+prompt đã publish không được sửa nội dung/xóa. `ai.ai_job` pin prompt version/checksum/model và full template/schema,
+ghi model_call_count (0–2) cùng model_latency_ms. Token/cost chi tiết vẫn thuộc DD-404.
+`ai.outbox_event` giữ result chờ gửi với lease_token/lease_until, attempt_count và publisher confirmation.
+
+`ticket.ticket_ai_analysis` dùng job_id làm khóa duy nhất (không thêm ID trung gian), giữ input_content_version,
+output hoặc error_code và payload_hash để phát hiện completion khác nhau cho cùng job. `stale` không lưu cứng:
+tính lúc đọc theo contentVersion ticket, tránh bị sai sau khi ticket đổi. Failure chưa xác định được version lưu NULL.
+`ticket.processed_event` dedup consumer/event_id; projection/dedup/audit commit cùng nhau. Audit actor NULL chỉ hệ thống.
+Không có foreign key xuyên database từ Ticket tới AI job. Schema thực thi lấy từ Flyway, không chạy file DDL tham chiếu
+thay cho migration. TTL tự dọn processed_event và retention input chưa triển khai trong ngày 2.
+
 DD-401 dùng Flyway `V001__ai_jobs.sql` để tạo `ai.ai_job`. Job lưu snapshot input, SHA-256, requested_by,
 correlation_id, trạng thái QUEUED/RUNNING/SUCCEEDED/FAILED và thời điểm bắt đầu/kết thúc.
 Unique `(tenant_id, job_type, subject_id, input_hash)` chống tạo lại logical job; input_hash gồm operation,
 subject và người được đại diện, không gồm correlation ID. Constraint kiểm tra trạng thái/timestamp/output/error
-nhất quán. Claim/complete khóa dòng theo tenant. Prompt/model/usage và result event được bổ sung ở task sau.
+nhất quán. Claim/complete khóa dòng theo tenant.
 
 `ai_job.input_payload` có thể chứa nội dung ticket và là dữ liệu nhạy cảm. Áp dụng retention 30 ngày
 hoặc che dữ liệu sau khi kết thúc, nhưng giữ hash/metric. `prompt_template` là dữ liệu audit cấu hình,

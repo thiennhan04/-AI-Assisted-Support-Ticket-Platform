@@ -62,6 +62,11 @@ public class JpaTicketRepositoryAdapter implements TicketRepository {
                 result.getTotalPages());
     }
 
+    @Override
+    public Optional<Ticket> findByTenantIdAndIdForUpdate(UUID tenantId, UUID ticketId) {
+        return tickets.findForUpdate(tenantId, ticketId).map(TicketJpaEntity::toDomain);
+    }
+
     private Specification<TicketJpaEntity> specification(TicketSearchCriteria criteria) {
         return (root, query, builder) -> {
             var predicates = new ArrayList<Predicate>();

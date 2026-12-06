@@ -95,3 +95,16 @@ Dùng parameterized structured log. Gồm `event`, correlation ID, tenant ID, re
 - ArchUnit rule cho layer và dependency provider bị cấm.
 - Quét lỗ hổng dependency và secret.
 - Không dùng container tag `latest` hoặc production dependency chưa cố định phiên bản.
+
+## 11. Test dễ đọc và dễ review
+
+- Mỗi test tập trung vào một quy tắc hoặc một tình huống nghiệp vụ có tên rõ ràng; dùng `@DisplayName` tiếng Anh.
+- Viết theo Given / When / Then, comment trong source bằng tiếng Anh. Biến chỉ rõ vai trò như queuedJob,
+  completedJob, analysisResult và eventId; tránh tên mơ hồ như data, first, rows khi có tên chính xác hơn.
+- Tách bước chuẩn bị và giá trị trung gian trước khi gọi service/assert; không lồng create/execute/query trong một câu.
+- JSON mẫu dùng Java text block thay cho chuỗi dài phải escape từng dấu ngoặc kép.
+- Đặt test nghiệp vụ cơ bản trước, test hạ tầng/cạnh tranh sau; setup/helper cuối file. Thứ tự đọc không phải
+  thứ tự chạy: mỗi test phải độc lập và `@BeforeEach` luôn chạy trước mỗi test.
+- Helper private chỉ cho fixture và thao tác hạ tầng dùng lại thật sự; không giấu business action/assertion chính
+  sau nhiều lớp helper, không thêm base test class hay util class chỉ để giảm số dòng.
+- Refactor test phải giữ tình huống bảo mật, chống trùng, rollback và giới hạn retry/repair, không bỏ assertion để làm test ngắn.

@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: AI Job Internal API
   version: 1.0.0
-  description: DD-401 service-only job lifecycle. Model execution is implemented in later tasks.
+  description: Service-only job lifecycle and DD-402 ticket analysis execution. Fake model by default.
 servers:
   - url: http://localhost:8083
 security:
@@ -98,6 +98,27 @@ paths:
         '403': {description: Missing ai:jobs scope}
         '404': {description: Job not found in the delegated tenant/user scope}
         '503': {description: Persistence unavailable}
+  /internal/v1/ai-jobs/{id}/execute:
+    post:
+      operationId: executeTicketAnalysis
+      description: Claims a QUEUED ANALYZE_TICKET job once, pins the active prompt/model and validates output with at most one repair. Requires the original signed tenant and delegated user. No request body or client-supplied output. Terminal jobs replay without model calls; RUNNING returns 202 without taking over execution. Completion and result outbox are atomic.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Terminal job, including safe FAILED outcomes
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AiJobResponse'}
+        '202': {description: Job already RUNNING; no second execution}
+        '401': {description: Missing or invalid service JWT}
+        '403': {description: Missing ai:jobs scope}
+        '404': {description: Job outside delegated tenant/user scope}
+        '409': {description: Unsupported job type}
+        '503': {description: No active prompt or persistence unavailable}
 components:
   securitySchemes:
     serviceJwt:
@@ -125,7 +146,7 @@ components:
           type: object
           minProperties: 1
           additionalProperties: true
-          description: At most 64 KiB after JSON serialization. Task-specific input schema is added in DD-402/DD-403.
+          description: At most 64 KiB after serialization. ANALYZE_TICKET execution requires subject (1-300 characters), description (1-20000 characters) and contentVersion (nonnegative int64); other input fields are not sent to the model. DRAFT_REPLY execution is not implemented yet.
         requestedBy: {type: string, format: uuid}
         correlationId: {type: string, pattern: '^[A-Za-z0-9._:-]{1,128}$'}
     AiJobResponse:
@@ -146,3 +167,8 @@ components:
         createdAt: {type: string, format: date-time}
         startedAt: {type: string, format: date-time, nullable: true}
         completedAt: {type: string, format: date-time, nullable: true}
+        promptVersion: {type: string, nullable: true}
+        promptChecksum: {type: string, nullable: true}
+        model: {type: string, nullable: true}
+        modelCallCount: {type: integer, minimum: 0, maximum: 2}
+        modelLatencyMs: {type: integer, format: int64, minimum: 0}

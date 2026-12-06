@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AiAnalysisCompletedV1",
+  "type": "object",
+  "required": ["jobId", "ticketId", "inputContentVersion", "summary", "suggestedCategory", "suggestedPriority", "rationale", "promptVersion", "model", "generatedAt"],
+  "properties": {
+    "jobId": {"type": "string", "format": "uuid"},
+    "ticketId": {"type": "string", "format": "uuid"},
+    "inputContentVersion": {"type": "integer", "minimum": 0},
+    "summary": {"type": "string", "minLength": 1, "maxLength": 1000},
+    "suggestedCategory": {"enum": ["ACCOUNT", "PAYMENT", "TECHNICAL", "GENERAL", "OTHER"]},
+    "suggestedPriority": {"enum": ["LOW", "MEDIUM", "HIGH", "URGENT"]},
+    "rationale": {"type": "string", "minLength": 1, "maxLength": 1000},
+    "promptVersion": {"type": "string", "minLength": 1, "maxLength": 100},
+    "model": {"type": "string", "minLength": 1, "maxLength": 100},
+    "generatedAt": {"type": "string", "format": "date-time"}
+  }
+}

@@ -93,7 +93,10 @@ class AiJobIT {
     void cleanJobs() {
         new TransactionTemplate(transactions)
                 .executeWithoutResult(
-                        transaction -> entities.createQuery("delete from AiJob").executeUpdate());
+                        transaction -> {
+                            entities.createQuery("delete from AiResultEvent").executeUpdate();
+                            entities.createQuery("delete from AiJob").executeUpdate();
+                        });
     }
 
     @AfterAll
@@ -447,6 +450,48 @@ class AiJobIT {
                         post(BASE + "/" + UUID.randomUUID() + "/start")
                                 .header("Authorization", bearer()))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void executeRunsFakeAnalysisAndReplaysTerminalJob() throws Exception {
+        var id = UUID.randomUUID();
+        create(
+                        id,
+                        "{\"subject\":\"Cannot sign in\",\"description\":\"Password reset fails\",\"contentVersion\":0}")
+                .andExpect(status().isAccepted());
+        for (int replay = 0; replay < 2; replay++) {
+            mvc.perform(post(BASE + "/" + id + "/execute").header("Authorization", bearer()))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", "no-store"))
+                    .andExpect(jsonPath("$.status").value("SUCCEEDED"))
+                    .andExpect(jsonPath("$.output.category").value("ACCOUNT"))
+                    .andExpect(jsonPath("$.modelCallCount").value(1))
+                    .andExpect(jsonPath("$.model").value("fake-ticket-analysis-v1"))
+                    .andExpect(jsonPath("$.promptVersion").value("ticket-analysis/1.0.0"))
+                    .andExpect(jsonPath("$.systemPrompt").doesNotExist());
+        }
+    }
+
+    @Test
+    void executeRejectsUserTokensAndOtherDelegation() throws Exception {
+        var id = UUID.randomUUID();
+        create(id, "{\"subject\":\"Login\"}").andExpect(status().isAccepted());
+        var userToken =
+                token(USER.toString(), "ticket-platform", ISSUER, TENANT, USER, "ai:jobs", 300);
+        mvc.perform(post(BASE + "/" + id + "/execute").header("Authorization", userToken))
+                .andExpect(status().isUnauthorized());
+        var stranger =
+                token(
+                        "ai-worker",
+                        "ai-internal",
+                        ISSUER,
+                        TENANT,
+                        UUID.randomUUID(),
+                        "ai:jobs",
+                        300);
+        mvc.perform(post(BASE + "/" + id + "/execute").header("Authorization", stranger))
+                .andExpect(status().isNotFound());
+        mvc.perform(post(BASE + "/" + id + "/execute")).andExpect(status().isUnauthorized());
     }
 
     private ResultActions create(UUID id, String input) throws Exception {

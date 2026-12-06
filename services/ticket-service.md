@@ -73,6 +73,9 @@ version cũ trả `412 TICKET_VERSION_CONFLICT` kèm current version.
 
 ### Endpoint AI
 
+- `GET /v1/tickets/{id}/ai-analysis` đã có ở ngày 2: AGENT/ADMIN cùng tenant xem gợi ý mới nhất,
+  stale tính theo contentVersion; không tự sửa field ticket. Chi tiết chạy local và phần chưa làm:
+  [DD-402/ngày 2](../implementation/dd-402-ticket-analysis.md).
 - `POST /v1/tickets/{id}/ai-analysis/retry` → `202`.
 - `POST /v1/tickets/{id}/ai-drafts` → `202 { jobId, status }`.
 - `GET /v1/tickets/{id}/ai-drafts/{draftId}`.

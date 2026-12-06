@@ -3,6 +3,7 @@ package com.portfolio.ai.api;
 import com.portfolio.ai.api.dto.AiJobResponse;
 import com.portfolio.ai.api.dto.CreateAiJobRequest;
 import com.portfolio.ai.application.AiJobService;
+import com.portfolio.ai.application.AnalysisService;
 import com.portfolio.ai.application.ServicePrincipal;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -23,9 +24,22 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/internal/v1/ai-jobs")
 public class AiJobInternalController {
     private final AiJobService service;
+    private final AnalysisService analysis;
 
-    public AiJobInternalController(AiJobService service) {
+    public AiJobInternalController(AiJobService service, AnalysisService analysis) {
         this.service = service;
+        this.analysis = analysis;
+    }
+
+    @PostMapping("/{id}/execute")
+    public ResponseEntity<AiJobResponse> execute(
+            @AuthenticationPrincipal Jwt token, @PathVariable UUID id) {
+        var caller = ServicePrincipal.from(token);
+        var job = analysis.execute(caller, id);
+        var status = job.getStatus().isTerminal() ? HttpStatus.OK : HttpStatus.ACCEPTED;
+        return ResponseEntity.status(status)
+                .cacheControl(CacheControl.noStore())
+                .body(AiJobResponse.from(job));
     }
 
     @PostMapping

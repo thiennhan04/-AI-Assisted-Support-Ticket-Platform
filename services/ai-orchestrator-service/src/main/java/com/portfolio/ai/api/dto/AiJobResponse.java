@@ -21,7 +21,12 @@ public record AiJobResponse(
         String errorCode,
         Instant createdAt,
         Instant startedAt,
-        Instant completedAt) {
+        Instant completedAt,
+        String promptVersion,
+        String promptChecksum,
+        String model,
+        int modelCallCount,
+        long modelLatencyMs) {
     public static AiJobResponse from(AiJob job) {
         return new AiJobResponse(
                 job.getId(),
@@ -37,6 +42,11 @@ public record AiJobResponse(
                 job.getErrorCode(),
                 job.getCreatedAt(),
                 job.getStartedAt(),
-                job.getCompletedAt());
+                job.getCompletedAt(),
+                job.getPromptVersion(),
+                job.getPromptChecksum(),
+                job.getModel(),
+                job.getModelCallCount(),
+                job.getModelLatencyMs());
     }
 }

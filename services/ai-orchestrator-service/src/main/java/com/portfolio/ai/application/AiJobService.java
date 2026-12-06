@@ -82,7 +82,8 @@ public class AiJobService {
         return job;
     }
 
-    // Pipeline entry points; no public endpoint can claim or complete a job.
+    // Low-level lifecycle for other pipelines. Ticket analysis must use AnalysisService.execute
+    // so prompt snapshots and result outbox are included. Public clients cannot set job state.
     @Transactional
     public Optional<AiJob> tryStart(UUID tenantId, UUID jobId) {
         var job = lockedJob(tenantId, jobId);

@@ -7,6 +7,7 @@ import com.portfolio.ticket.api.dto.TicketPageResponse;
 import com.portfolio.ticket.api.dto.TicketResponse;
 import com.portfolio.ticket.api.dto.UpdateTicketRequest;
 import com.portfolio.ticket.application.AuthenticatedPrincipal;
+import com.portfolio.ticket.application.TicketAnalysisService;
 import com.portfolio.ticket.application.TicketCommandException;
 import com.portfolio.ticket.application.TicketCommandService;
 import com.portfolio.ticket.application.TicketQuery;
@@ -43,10 +44,25 @@ public class TicketController {
 
     private final TicketCommandService commands;
     private final TicketQueryService queries;
+    private final TicketAnalysisService analyses;
 
-    public TicketController(TicketCommandService commands, TicketQueryService queries) {
+    public TicketController(
+            TicketCommandService commands,
+            TicketQueryService queries,
+            TicketAnalysisService analyses) {
         this.commands = commands;
         this.queries = queries;
+        this.analyses = analyses;
+    }
+
+    @GetMapping("/{ticketId}/ai-analysis")
+    public ResponseEntity<TicketAnalysisService.AnalysisView> analysis(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable UUID ticketId) {
+        var result = analyses.get(principal, ticketId);
+        return ResponseEntity.ok()
+                .cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(result);
     }
 
     @PostMapping

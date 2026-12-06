@@ -1,10 +1,10 @@
 # Theo dõi task triển khai
 
-Cập nhật lần cuối: 2026-12-02
+Cập nhật lần cuối: 2026-12-06
 
-Milestone hiện tại: **DD-401 - Vòng đời AI job**
+Milestone hiện tại: **Ngày 2 – DD-402 phân tích ticket và projection analysis**
 
-Hoàn thành: **13/24 task (54%)**
+Hoàn thành đã commit/push: **15/24 task (63%)**
 
 File này theo dõi trạng thái bàn giao. Xem `backlog.md` để biết yêu cầu và acceptance criteria gốc; không thay thế các yêu cầu đó bằng bản tóm tắt này.
 
@@ -17,9 +17,27 @@ File này theo dõi trạng thái bàn giao. Xem `backlog.md` để biết yêu 
 
 ## Task hiện tại
 
+### Ngày 2 – DD-402 và phần analysis của DD-502
+
+Trạng thái: `[x]` Đã triển khai, kiểm thử và bàn giao commit/push ngày 2026-12-06.
+
+- [x] Execute bằng service token, claim job một lần và pin snapshot prompt/model.
+- [x] Fake model, structured output đúng kiểu, tối đa một repair, lỗi an toàn và metric.
+- [x] Job terminal + result outbox cùng transaction; publisher confirm/mandatory routing và lease fencing.
+- [x] Ticket nhận result qua RabbitMQ, dedup/projection/audit nguyên tử; không tự sửa ticket.
+- [x] GET analysis cho AGENT/ADMIN cùng tenant; tính stale theo contentVersion, chống event cũ đè bản mới.
+- [x] Note đọc source và Postman: [Ngày 2](dd-402-ticket-analysis.md).
+- [x] Root `spotless:apply clean verify` thành công: 116 unit/security + 98 integration test, không lỗi/skipped; Worker build thành công nhưng chưa có test/workflow riêng.
+- [x] Smoke API ba service và PostgreSQL/RabbitMQ/Redis tạm riêng: login, tạo ticket/job, execute, Rabbit projection, replay một model call và stale sau sửa nội dung đều PASS. Không ghi DB local; container/process thử nghiệm đã dọn.
+- [x] Refactor ba class test DD-402 ngày 2026-12-03: Given/When/Then, tên biến rõ nghĩa, tách tình huống gộp, JSON text block, setup/helper cuối file; không đổi production code hoặc thêm class trung gian. Verify hai module liên quan PASS: AI 38 unit/security + 36 IT, Ticket 13 unit/security + 33 IT (120 test, không lỗi/skipped).
+- [x] Commit/push theo yêu cầu ngày 2026-12-06.
+
+Ngày 3 tiếp tục Worker tự nhận yêu cầu, gọi job/execute và tracking request. Chưa đánh dấu DD-501/502
+hoàn tất vì retry/recovery tổng thể và draft còn chưa triển khai.
+
 ### DD-401 - Vòng đời AI job
 
-Trạng thái: `[~]` Đã triển khai và kiểm thử thành công ngày 2026-12-01; bàn giao commit ngày 2026-12-02, chưa push.
+Trạng thái: `[x]` Đã kiểm thử, commit và push `65799ea` ngày 2026-12-02.
 
 - [x] POST/GET internal job, tenant và requestedBy khớp delegation đã ký.
 - [x] SHA-256 input chuẩn hóa, replay và unique constraint chống hai request cạnh tranh.
@@ -29,7 +47,7 @@ Trạng thái: `[~]` Đã triển khai và kiểm thử thành công ngày 2026-
 - [x] Refactor theo convention đơn giản: bỏ repository port/adapter/entity mapping; giữ API/schema; verify lại 22 unit/security + 15 IT thành công.
 - [x] Clean verify toàn monorepo thành công; Orchestrator cuối cùng 22 unit/security + 15 IT, Identity 10 unit + 18 IT.
 - [x] Bàn giao commit theo yêu cầu ngày 2026-12-02.
-- [ ] Push khi người dùng yêu cầu.
+- [x] Đã push theo yêu cầu, commit `65799ea`.
 
 Ghi chú: [DD-401](dd-401-ai-job-lifecycle.md). Chưa có runner/model/consumer, job mới ở QUEUED.
 
@@ -163,19 +181,19 @@ Tiến độ: **4/4**
 
 | Trạng thái | Task | Kết quả dự kiến | Commit |
 |---|---|---|---|
-| [~] | DD-401 Vòng đời AI job | Job idempotent, input hash, state machine và service credential | Commit ngày 2026-12-02; chưa push |
-| [ ] | DD-402 Phân tích ticket | Prompt có version và structured output đã kiểm tra | - |
+| [x] | DD-401 Vòng đời AI job | Job idempotent, input hash, state machine và service credential | `65799ea` |
+| [x] | DD-402 Phân tích ticket | Ngày 2 đã verify: prompt snapshot, fake model, schema/repair và result outbox | Bàn giao 2026-12-06 |
 | [ ] | DD-403 Bản nháp dựa trên tri thức | Knowledge retrieval và citation đã xác minh | - |
 | [ ] | DD-404 Khả năng phục hồi/chi phí provider | Timeout, retry, circuit breaker và budget | - |
 
-Tiến độ: **0/4**
+Tiến độ: **1/4**
 
 ## Epic 5 - Worker và projection
 
 | Trạng thái | Task | Kết quả dự kiến | Commit |
 |---|---|---|---|
-| [ ] | DD-501 Event consumer/retry/DLQ | Consumer idempotent, lịch retry và DLQ | - |
-| [ ] | DD-502 Ticket AI projection | Projection analysis/draft idempotent | - |
+| [~] | DD-501 Event consumer/retry/DLQ | Ngày 2 nối đường trả kết quả; Worker và recovery đầy đủ còn thiếu | Đã commit phần Ngày 2 |
+| [~] | DD-502 Ticket AI projection | Ngày 2 làm analysis; draft và tracking trạng thái còn thiếu | Đã commit phần analysis |
 | [ ] | DD-503 Phê duyệt draft/feedback | Comment được con người duyệt và feedback event | - |
 
 Tiến độ: **0/3**

@@ -17,6 +17,15 @@ spring:
     publisher-returns: true
     template:
       mandatory: true
+    listener:
+      simple:
+        default-requeue-rejected: false
+        prefetch: 10
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2
   jpa:
     open-in-view: false
     hibernate:
@@ -32,6 +41,8 @@ security:
     jwk-set-uri: ${JWKS_URI:http://localhost:8081/.well-known/jwks.json}
 
 ticket:
+  ai-analysis:
+    enabled: ${AI_ANALYSIS_CONSUMER_ENABLED:false}
   outbox:
     enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
     initial-delay: ${OUTBOX_INITIAL_DELAY_MS:1000}

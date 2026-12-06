@@ -113,20 +113,20 @@ CREATE TABLE ticket.ticket_attachment (
 );
 
 CREATE TABLE ticket.ticket_ai_analysis (
-  id uuid PRIMARY KEY,
+  job_id uuid PRIMARY KEY,
   tenant_id uuid NOT NULL,
   ticket_id uuid NOT NULL REFERENCES ticket.ticket(id),
-  ai_job_id uuid NOT NULL UNIQUE,
-  input_content_version bigint NOT NULL,
-  status varchar(20) NOT NULL,
+  input_content_version bigint CHECK (input_content_version >= 0),
+  status varchar(20) NOT NULL CHECK (status IN ('SUCCEEDED', 'FAILED')),
   summary text,
   suggested_category varchar(30),
   suggested_priority varchar(20),
   rationale text,
   prompt_version varchar(100),
   model varchar(100),
-  stale boolean NOT NULL DEFAULT false,
-  generated_at timestamptz,
+  error_code varchar(100),
+  payload_hash varchar(64) NOT NULL,
+  generated_at timestamptz NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -184,7 +184,13 @@ CREATE TABLE ai.ai_job (
   status varchar(30) NOT NULL,
   prompt_template_id uuid,
   prompt_version varchar(100),
+  prompt_checksum varchar(64),
   model varchar(100),
+  system_prompt text,
+  user_prompt_template text,
+  output_schema jsonb,
+  model_call_count integer NOT NULL DEFAULT 0 CHECK (model_call_count BETWEEN 0 AND 2),
+  model_latency_ms bigint NOT NULL DEFAULT 0 CHECK (model_latency_ms >= 0),
   attempt_count integer NOT NULL DEFAULT 0,
   output_payload jsonb,
   error_code varchar(100),
@@ -209,6 +215,23 @@ CREATE TABLE ai.prompt_template (
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, job_type, semantic_version)
 );
+
+-- DD-402 result delivery. See AI V002 for published-prompt immutability triggers and active indexes.
+CREATE TABLE ai.outbox_event (
+  id uuid PRIMARY KEY,
+  job_id uuid NOT NULL UNIQUE REFERENCES ai.ai_job(id),
+  tenant_id uuid NOT NULL,
+  event_type varchar(100) NOT NULL,
+  payload jsonb NOT NULL,
+  status varchar(20) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'PUBLISHING', 'PUBLISHED')),
+  attempt_count integer NOT NULL DEFAULT 0,
+  next_attempt_at timestamptz NOT NULL,
+  lease_token uuid,
+  lease_until timestamptz,
+  published_at timestamptz,
+  created_at timestamptz NOT NULL
+);
+CREATE INDEX ix_ai_outbox_due ON ai.outbox_event (next_attempt_at) WHERE status <> 'PUBLISHED';
 
 CREATE TABLE ai.model_usage (
   id bigserial PRIMARY KEY,

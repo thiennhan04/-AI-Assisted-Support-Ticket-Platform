@@ -73,7 +73,10 @@ public class SecurityConfiguration {
                         session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(
                         requests ->
-                                requests.requestMatchers(HttpMethod.POST, "/internal/v1/ai-jobs")
+                                requests.requestMatchers(
+                                                HttpMethod.POST,
+                                                "/internal/v1/ai-jobs",
+                                                "/internal/v1/ai-jobs/*/execute")
                                         .hasAuthority("SCOPE_ai:jobs")
                                         .requestMatchers(HttpMethod.GET, "/internal/v1/ai-jobs/*")
                                         .hasAuthority("SCOPE_ai:jobs")

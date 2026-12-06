@@ -18,5 +18,7 @@ security:
     jwk-set-uri: ${JWKS_URI:http://localhost:8081/.well-known/jwks.json}
 
 ticket:
+  ai-analysis:
+    enabled: ${AI_ANALYSIS_CONSUMER_ENABLED:true}
   outbox:
     enabled: ${OUTBOX_PUBLISHER_ENABLED:false}

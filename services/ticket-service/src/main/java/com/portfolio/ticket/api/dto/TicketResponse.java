@@ -17,6 +17,7 @@ public record TicketResponse(
         Category category,
         Priority priority,
         TicketStatus status,
+        long contentVersion,
         long version,
         Instant createdAt,
         Instant updatedAt) {
@@ -32,6 +33,7 @@ public record TicketResponse(
                 ticket.category(),
                 ticket.priority(),
                 ticket.status(),
+                ticket.contentVersion(),
                 ticket.version(),
                 ticket.createdAt(),
                 ticket.updatedAt());

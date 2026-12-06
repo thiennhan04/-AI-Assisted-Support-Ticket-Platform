@@ -13,5 +13,7 @@ public interface TicketRepository {
 
     Optional<Ticket> findByTenantIdAndId(UUID tenantId, UUID ticketId);
 
+    Optional<Ticket> findByTenantIdAndIdForUpdate(UUID tenantId, UUID ticketId);
+
     TicketPage search(TicketSearchCriteria criteria);
 }

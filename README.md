@@ -62,6 +62,7 @@ Hạ tầng dùng chung: RabbitMQ, Redis, S3-compatible object storage, OpenTele
 - `quality/test-strategy.md`: unit, integration, contract, evaluation và performance test.
 - `implementation/backlog.md`: epic triển khai và acceptance criteria.
 - `implementation/task-tracker.md`: trạng thái bàn giao, commit và checklist task tiếp theo.
+- `implementation/dd-402-ticket-analysis.md`: ngày 2, thứ tự đọc luồng phân tích AI và URL/body Postman để thử.
 - `implementation/coding-conventions.md`: cấu trúc package và quy tắc code.
 
 ## 6. Giả định rõ ràng

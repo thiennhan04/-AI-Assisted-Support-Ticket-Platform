@@ -68,6 +68,19 @@ public class AiJob implements Persistable<UUID> {
     private Instant startedAt;
     private Instant completedAt;
 
+    private UUID promptTemplateId;
+    private String promptVersion;
+    private String promptChecksum;
+    private String model;
+    private String systemPrompt;
+    private String userPromptTemplate;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    private JsonNode outputSchema;
+
+    private int modelCallCount;
+    private long modelLatencyMs;
+
     @Transient private boolean newJob = true;
 
     protected AiJob() {}
@@ -104,6 +117,57 @@ public class AiJob implements Persistable<UUID> {
         status = AiJobStatus.RUNNING;
         attemptCount++;
         startedAt = now;
+    }
+
+    public void startAnalysis(AnalysisPrompt prompt, String modelId, Instant now) {
+        start(now);
+        promptTemplateId = prompt.getId();
+        promptVersion = prompt.getVersion();
+        promptChecksum = prompt.getChecksum();
+        systemPrompt = prompt.getSystemTemplate();
+        userPromptTemplate = prompt.getUserTemplate();
+        outputSchema = prompt.getOutputSchema();
+        model = modelId;
+    }
+
+    public void recordModelUsage(int callCount, long elapsedMs) {
+        if (status != AiJobStatus.RUNNING || callCount < 0 || callCount > 2 || elapsedMs < 0) {
+            throw invalidTransition();
+        }
+        modelCallCount = callCount;
+        modelLatencyMs = elapsedMs;
+    }
+
+    public String getPromptVersion() {
+        return promptVersion;
+    }
+
+    public String getPromptChecksum() {
+        return promptChecksum;
+    }
+
+    public String getModel() {
+        return model;
+    }
+
+    public String getSystemPrompt() {
+        return systemPrompt;
+    }
+
+    public String getUserPromptTemplate() {
+        return userPromptTemplate;
+    }
+
+    public JsonNode getOutputSchema() {
+        return outputSchema == null ? null : outputSchema.deepCopy();
+    }
+
+    public int getModelCallCount() {
+        return modelCallCount;
+    }
+
+    public long getModelLatencyMs() {
+        return modelLatencyMs;
     }
 
     public void succeed(JsonNode result, Instant now) {

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AiAnalysisFailedV1",
+  "type": "object",
+  "required": ["jobId", "ticketId", "errorCode", "retryable", "attemptCount", "failedAt"],
+  "properties": {
+    "jobId": {"type": "string", "format": "uuid"},
+    "ticketId": {"type": "string", "format": "uuid"},
+    "inputContentVersion": {"type": ["integer", "null"], "minimum": 0},
+    "errorCode": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,99}$"},
+    "retryable": {"type": "boolean"},
+    "attemptCount": {"type": "integer", "minimum": 1},
+    "failedAt": {"type": "string", "format": "date-time"}
+  }
+}

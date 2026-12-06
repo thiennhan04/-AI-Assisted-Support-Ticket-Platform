@@ -47,6 +47,24 @@ Topic exchange: `platform.domain.x`.
 
 ## 3. Định nghĩa payload
 
+### `ai.analysis.completed.v1` và `ai.analysis.failed.v1`
+
+Ngày 2 (DD-402 + phần analysis DD-502) đã nối Orchestrator → RabbitMQ → Ticket.
+Schema: [completed](event-schemas/ai.analysis.completed.v1.schema.json),
+[failed](event-schemas/ai.analysis.failed.v1.schema.json). Hai file định nghĩa phần `data`, dùng envelope chung.
+Producer `ai-orchestrator-service`, subjectId = ticketId; routing key trùng eventType.
+Result outbox và terminal job lưu cùng transaction; retry giữ eventId. Queue Ticket:
+`ticket.ai-analysis.q`, poison/retry hết lượt tới `ticket.ai-analysis.dlq`.
+
+Completed gồm jobId/ticketId/inputContentVersion, summary, suggestedCategory/suggestedPriority,
+rationale, promptVersion/model và generatedAt. Failed gồm jobId/ticketId/errorCode/retryable/attemptCount/failedAt;
+inputContentVersion là field bổ sung nullable khi input lỗi trước khi xác định version. Không gửi raw model output lỗi.
+`retryable` mô tả lỗi, không phải lệnh cho Ticket tự chạy lại job.
+
+Consumer bỏ qua field bổ sung, xác minh định danh/type/schema/producer, giữ tenant isolation và dedup.
+Result không tự cập nhật category/priority. Nhân viên đọc qua GET `/v1/tickets/{id}/ai-analysis`;
+stale tính từ contentVersion hiện tại. Worker tự kích hoạt job vẫn thuộc DD-501.
+
 ### `knowledge.ingest.requested.v1`
 
 Payload DD-301: `documentId`, `documentVersionId` (UUID); envelope theo contract chung,
