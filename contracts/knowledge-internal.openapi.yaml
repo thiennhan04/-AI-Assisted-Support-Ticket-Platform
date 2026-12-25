@@ -68,4 +68,4 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: 'RS256; aud=knowledge-internal, sub=ai-orchestrator-service, scope=knowledge:search, tid, principal_id and roles required. Issuer/JWKS are configured server-side.'
+      description: 'RS256; aud=knowledge-internal, sub=ai-processing-service, scope=knowledge:search, tid, principal_id and roles required. Issuer/JWKS are configured server-side.'

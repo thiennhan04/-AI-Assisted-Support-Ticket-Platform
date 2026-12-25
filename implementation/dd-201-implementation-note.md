@@ -8,7 +8,7 @@
 - Thêm lọc theo status, priority, category, assignee, requester, thời gian tạo và text; pagination có giới hạn và sorting theo allow-list.
 - Thêm JPA persistence và Flyway `V001` với constraint, sequence, tenant index và PostgreSQL full-text GIN index.
 - Thêm Problem Details response với ticket error code ổn định và correlation ID.
-- Refactor aggregate factory, authorization policy, command orchestration và từ vựng integration test để ý nghĩa lifecycle rõ ràng mà không phải giải mã raw JSON hoặc UUID vô danh.
+- Refactor aggregate factory, authorization policy, command processing và từ vựng integration test để ý nghĩa lifecycle rõ ràng mà không phải giải mã raw JSON hoặc UUID vô danh.
 - Thêm `dd-201-reading-guide.md` làm lộ trình review bắt đầu từ production code cho developer mới.
 
 ## Kiểm tra

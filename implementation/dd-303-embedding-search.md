@@ -82,7 +82,7 @@ Content-Type: application/json
 ```
 
 Service JWT phải RS256, issuer/JWKS đã cấu hình, aud=knowledge-internal,
-sub=ai-orchestrator-service, scope có knowledge:search, exp/iat bắt buộc.
+sub=ai-processing-service, scope có knowledge:search, exp/iat bắt buộc.
 Claims tid, principal_id và roles chứa delegation người dùng đã được issuer xác minh/ký;
 ba field identity trong body phải khớp chính xác. Tenant/principal/roles thực dùng lấy từ token.
 User accessToken từ login hiện tại không dùng cho endpoint này. Identity hiện chưa cấp service delegation

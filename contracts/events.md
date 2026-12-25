@@ -37,11 +37,11 @@ Topic exchange: `platform.domain.x`.
 | `ticket.created.v1` | Ticket | AI Worker |
 | `ticket.analysis.requested.v1` | Ticket | AI Worker |
 | `ticket.draft.requested.v1` | Ticket | AI Worker |
-| `ai.analysis.completed.v1` | AI Orchestrator | Ticket |
-| `ai.analysis.failed.v1` | AI Orchestrator | Ticket |
-| `ai.draft.completed.v1` | AI Orchestrator | Ticket |
-| `ai.draft.failed.v1` | AI Orchestrator | Ticket |
-| `ai.feedback.submitted.v1` | Ticket | AI Orchestrator |
+| `ai.analysis.completed.v1` | AI Processing | Ticket |
+| `ai.analysis.failed.v1` | AI Processing | Ticket |
+| `ai.draft.completed.v1` | AI Processing | Ticket |
+| `ai.draft.failed.v1` | AI Processing | Ticket |
+| `ai.feedback.submitted.v1` | Ticket | AI Processing |
 | `knowledge.ingest.requested.v1` | Knowledge | AI Worker |
 | `knowledge.document.activated.v1` | Knowledge | audit/metrics |
 
@@ -60,10 +60,12 @@ Chi tiết và giới hạn: [Ngày 3](../implementation/day-3-analysis-workflow
 
 ### `ai.analysis.completed.v1` và `ai.analysis.failed.v1`
 
-Ngày 2 (DD-402 + phần analysis DD-502) đã nối Orchestrator → RabbitMQ → Ticket.
+Ngày 2 (DD-402 + phần analysis DD-502) đã nối AI Processing Service → RabbitMQ → Ticket.
 Schema: [completed](event-schemas/ai.analysis.completed.v1.schema.json),
 [failed](event-schemas/ai.analysis.failed.v1.schema.json). Hai file định nghĩa phần `data`, dùng envelope chung.
-Producer `ai-orchestrator-service`, subjectId = ticketId; routing key trùng eventType.
+Producer `ai-processing-service`, subjectId = ticketId; routing key trùng eventType.
+Ticket tạm nhận thêm producer cũ `ai-orchestrator-service` cho event đã lưu trước khi đổi tên.
+Không sửa payload/eventId trong outbox cũ; không đổi event type hoặc tên queue.
 Result outbox và terminal job lưu cùng transaction; retry giữ eventId. Queue Ticket:
 `ticket.ai-analysis.q`, poison/retry hết lượt tới `ticket.ai-analysis.dlq`.
 

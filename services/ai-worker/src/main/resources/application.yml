@@ -23,7 +23,7 @@ worker:
   analysis:
     enabled: ${WORKER_ANALYSIS_ENABLED:false}
   identity-url: ${IDENTITY_URL:http://localhost:8081}
-  orchestrator-url: ${ORCHESTRATOR_URL:http://localhost:8083}
+  processing-url: ${AI_PROCESSING_URL:http://localhost:8083}
   client-id: ${WORKER_CLIENT_ID:ai-worker}
   client-secret: ${WORKER_CLIENT_SECRET:}
   read-timeout: ${WORKER_READ_TIMEOUT:60s}

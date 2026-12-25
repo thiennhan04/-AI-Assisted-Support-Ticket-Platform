@@ -40,7 +40,7 @@ phải có issuer/audience đã cấu hình, các claim UUID `sub`, `tid` và da
 Danh tính đã xác minh được biểu diễn bằng `com.portfolio.knowledge.application.AuthenticatedPrincipal`;
 việc lọc tenant phải dùng `tenantId` từ principal này. Token người dùng bị từ chối tại `/internal/**`.
 DD-303 dùng chain riêng cho internal search: service JWT RS256, audience knowledge-internal,
-subject ai-orchestrator-service, scope knowledge:search và delegation đã ký tid/principal_id/roles.
+subject ai-processing-service, scope knowledge:search và delegation đã ký tid/principal_id/roles.
 Body phải khớp delegation; Identity chưa cấp token workload, issuer cần được tích hợp ở bước service-to-service.
 
 ## 3. Vòng đời document

@@ -74,7 +74,7 @@
 - Stage phiên bản thay thế và chuyển active nguyên tử.
 - Chấp nhận: tìm kiếm không gián đoạn; thao tác xóa loại document khỏi kết quả ngay lập tức.
 
-## Epic 4 - AI Orchestration
+## Epic 4 - AI Processing
 
 ### DD-401 Vòng đời AI job
 
@@ -118,7 +118,7 @@
 ### DD-601 Khả năng quan sát
 
 - Thêm metric/tracing/dashboard và alert.
-- Chấp nhận: một trace đi xuyên suốt ticket event, Worker, Orchestrator, Knowledge và provider adapter.
+- Chấp nhận: một trace đi xuyên suốt ticket event, Worker, AI Processing Service, Knowledge và provider adapter.
 
 ### DD-602 Tăng cường bảo mật
 

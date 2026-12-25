@@ -24,7 +24,7 @@
     <module>libs/test-support</module>
     <module>services/identity-service</module>
     <module>services/ticket-service</module>
-    <module>services/ai-orchestrator-service</module>
+    <module>services/ai-processing-service</module>
     <module>services/knowledge-service</module>
     <module>services/ai-worker</module>
   </modules>
@@ -114,7 +114,7 @@
                   <excludes>
                     <exclude>com.portfolio:identity-service</exclude>
                     <exclude>com.portfolio:ticket-service</exclude>
-                    <exclude>com.portfolio:ai-orchestrator-service</exclude>
+                    <exclude>com.portfolio:ai-processing-service</exclude>
                     <exclude>com.portfolio:knowledge-service</exclude>
                     <exclude>com.portfolio:ai-worker</exclude>
                   </excludes>

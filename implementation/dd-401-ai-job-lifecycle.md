@@ -14,7 +14,7 @@ Cùng J1 nhưng đổi nội dung hoặc đối tượng thì trả 409. Chưa c
 6. `AiJob`: entity duy nhất, vừa ánh xạ DB vừa giữ quy tắc create/start/succeed/fail; getter trả bản sao JSON.
 7. `AiJobService.tryStart/succeed/fail` và `AiJobSpringDataRepository.findForUpdate`: khóa dòng DB trước khi đổi trạng thái.
 8. `V001__ai_jobs.sql`: dữ liệu lưu và constraint bảo vệ; refactor không đổi schema hoặc API.
-9. Hai `SecurityConfiguration` của Identity/Orchestrator, `ServiceTokenService` và `ServiceJwtClaimsValidator`.
+9. Hai `SecurityConfiguration` của Identity/AI Processing Service, `ServiceTokenService` và `ServiceJwtClaimsValidator`.
 
 Luồng chính là Controller -> Service -> Spring Data Repository -> AiJob. Không có repository port,
 adapter trung gian hoặc mapping domain/entity riêng. Đã bỏ ba file trung gian của bản triển khai đầu tiên.
@@ -63,12 +63,12 @@ delegation trong danh sách đó; không được đưa credential cho browser h
 
 Identity kiểm tra người được đại diện thuộc tenant, còn đủ điều kiện đăng nhập và có role, rồi ký token RS256:
 subject ai-worker, audience ai-internal, scope ai:jobs, thời hạn 300 giây, tid/principal_id/roles.
-Không phát refresh token. Chỉ Identity giữ private key. Orchestrator xác minh qua JWKS và kiểm tra issuer,
+Không phát refresh token. Chỉ Identity giữ private key. AI Processing Service xác minh qua JWKS và kiểm tra issuer,
 expiry, subject, audience, scope và delegation. User access token không được gọi hai internal endpoint này.
 GET job còn yêu cầu đúng người được đại diện để không trả output cho user khác trong cùng tenant.
 
 Cần TLS và private network ngoài localhost. Credential này chưa cấp token Knowledge search; phần đó cần
-thêm quyền ai-orchestrator-service và kiểm tra delegation khi triển khai DD-403.
+thêm quyền ai-processing-service và kiểm tra delegation khi triển khai DD-403.
 
 ## Chạy local và thử bằng Postman
 
@@ -78,7 +78,7 @@ Chạy PostgreSQL bằng Compose từ root:
 docker compose --env-file .env -f deploy/compose.yaml up -d postgres redis
 ```
 
-Identity local dùng Redis cho login/refresh. AI Orchestrator DD-401 chỉ cần PostgreSQL, không cần RabbitMQ,
+Identity local dùng Redis cho login/refresh. AI Processing DD-401 chỉ cần PostgreSQL, không cần RabbitMQ,
 Redis hoặc model provider để tạo/tra cứu job. Chạy hai application bằng IntelliJ với argument:
 
 ```text
@@ -154,7 +154,7 @@ Không dùng endpoint này để tự chọn ticket của tenant khác. Schema i
 ## Kiểm thử
 
 ```powershell
-.\mvnw.cmd -B -pl services/identity-service,services/ai-orchestrator-service -am clean verify
+.\mvnw.cmd -B -pl services/identity-service,services/ai-processing-service -am clean verify
 ```
 
 Integration test dùng PostgreSQL/Redis riêng qua Testcontainers và RSA/JWKS thử nghiệm, không ghi database local.
@@ -164,11 +164,11 @@ Không log hoặc trả input snapshot trong response. Retention/ẩn danh input
 
 Trước refactor ngày 2026-12-01: `spotless:apply clean verify` từ root thành công cho toàn monorepo.
 Sau kiểm tra cuối về lỗi mở transaction và ID trùng giữa tenant, chạy lại
-`-pl services/ai-orchestrator-service -am spotless:apply clean verify` thành công với 22 unit/security test
+`-pl services/ai-processing-service -am spotless:apply clean verify` thành công với 22 unit/security test
 và 15 integration test. Identity có 10 unit test và 18 integration test thành công; không test nào bị skip.
 Hai contract OpenAPI và các YAML cấu hình đã parse với kiểm tra key trùng. Bàn giao commit DD-401 ngày 2026-12-02; chưa push.
 
-Sau refactor cùng ngày, chạy lại `-pl services/ai-orchestrator-service -am spotless:apply clean verify`
+Sau refactor cùng ngày, chạy lại `-pl services/ai-processing-service -am spotless:apply clean verify`
 thành công: 22 unit/security test và 15 integration test, không skip. Test concurrency vẫn kiểm tra hai
 request cùng ID/cùng input, khác ID/cùng input, cùng ID/khác input, ID trùng giữa tenant và claim đồng thời.
 API, hash, bảng DB và các mã lỗi giữ nguyên; chỉ đổi tổ chức code và cách JPA quản lý entity.

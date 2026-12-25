@@ -35,7 +35,7 @@ Tạo job → gọi execute bằng service token → chọn và lưu snapshot pr
 10. `TicketAnalysisService.get`: kiểm tra quyền nhân viên và tính stale theo contentVersion hiện tại.
 
 Không tạo Command sao chép request, repository port/adapter trung gian, hay mapper class chỉ cho một phép chuyển đổi.
-`JsonUtil` dùng chung trong Orchestrator cho JSON/hash. Entity dùng field private và factory; DTO nhỏ gắn chặt
+`JsonUtil` dùng chung trong AI Processing Service cho JSON/hash. Entity dùng field private và factory; DTO nhỏ gắn chặt
 với một interface/service được để dạng record bên trong, không tách file vô ích.
 
 ## Đọc test theo từng tình huống
@@ -105,11 +105,11 @@ Từ root, dùng hạ tầng hiện có:
 docker compose --env-file .env -f deploy/compose.yaml up -d postgres redis rabbitmq
 ```
 
-Chạy Identity (8081), Ticket (8082) và Orchestrator (8083) bằng profile local, working directory là root
+Chạy Identity (8081), Ticket (8082) và AI Processing Service (8083) bằng profile local, working directory là root
 đã dùng khi chạy thành công trước đó. Identity cần file key và cấu hình service credential trong note DD-401.
 Rabbit mặc định local: platform/local-rabbitmq. Không đưa credential thật vào git.
 
-Profile local bật `AI_RESULTS_ENABLED` ở Orchestrator và `AI_ANALYSIS_CONSUMER_ENABLED` ở Ticket.
+Profile local bật `AI_RESULTS_ENABLED` ở AI Processing Service và `AI_ANALYSIS_CONSUMER_ENABLED` ở Ticket.
 Ngoài local, hai tính năng tắt mặc định; muốn bật phải cấu hình rõ broker host/port/user/password.
 Không cần bật Ticket outbox publisher để thử đường trả kết quả ngày 2; chưa có Worker nhận ticket.created.
 
@@ -121,7 +121,7 @@ Không dùng ETag làm contentVersion: sửa priority có thể tăng ETag nhưn
 ### 2. Lấy service token
 
 Theo [DD-401](dd-401-ai-job-lifecycle.md), gọi Identity bằng HTTP Basic ai-worker.
-Service token này chỉ dùng gọi internal Orchestrator, không dùng gọi public Ticket API.
+Service token này chỉ dùng gọi internal AI Processing Service, không dùng gọi public Ticket API.
 
 ### 3. Tạo job (Postman, raw JSON)
 
@@ -198,7 +198,7 @@ Nếu mãi chưa có, xem `ai.outbox_event` và Rabbit queue `ticket.ai-analysis
   Export dashboard/tracing đầy đủ thuộc DD-601.
 
 ```powershell
-.\mvnw.cmd -B -pl services/ai-orchestrator-service,services/ticket-service -am clean verify
+.\mvnw.cmd -B -pl services/ai-processing-service,services/ticket-service -am clean verify
 ```
 
 Test dùng PostgreSQL/RabbitMQ riêng bằng Testcontainers, không ghi DB local. Kết quả kiểm chứng cuối cùng
@@ -209,7 +209,7 @@ Kiểm chứng ngày 2026-12-02: root `spotless:apply clean verify` PASS toàn m
 Worker chỉ build, chưa có test/workflow riêng. Không tính Worker là đã triển khai.
 
 Đã chạy thêm smoke bằng ba JAR thực tế với database/broker/Redis tạm riêng: Identity login và cấp service token,
-Ticket tạo ticket, Orchestrator execute SUCCEEDED, Rabbit chuyển result tới Ticket thành công.
+Ticket tạo ticket, AI Processing Service execute SUCCEEDED, Rabbit chuyển result tới Ticket thành công.
 Ticket giữ priority HIGH trong khi gợi ý MEDIUM; execute replay vẫn modelCallCount=1;
 sửa description tăng contentVersion từ 0 lên 1 và gợi ý cũ chuyển stale=false → true.
 Các process/container smoke đã dọn, không thay dữ liệu database local. Chưa commit/push.
@@ -218,5 +218,5 @@ Refactor test ngày 2026-12-03: chỉ sửa ba class test và hướng dẫn/con
 Giữ đầy đủ các tình huống schema, repair, bảo mật, dedup, stale, rollback, concurrency, lease và broker;
 tách assertion theo từng mục đích, bổ sung case có tên riêng thay cho nhiều lỗi bị gộp trong một test.
 Không tạo thêm class/base test/util class. Đã chạy `spotless:apply clean verify` cho hai module liên quan:
-Orchestrator 38 unit/security + 36 IT; Ticket 13 unit/security + 33 IT. Tổng 120 test đều PASS, không skipped.
+AI Processing Service 38 unit/security + 36 IT; Ticket 13 unit/security + 33 IT. Tổng 120 test đều PASS, không skipped.
 Lượt này không chạy lại Identity/Knowledge hoặc smoke ba service vì không thay code nghiệp vụ.

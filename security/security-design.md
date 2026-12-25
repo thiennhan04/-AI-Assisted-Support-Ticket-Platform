@@ -16,7 +16,7 @@
   phát hiện reuse. Response login/refresh dùng `Cache-Control: no-store`.
 - Xác minh signature, issuer, audience, expiry và claim bắt buộc `sub`/`tid`.
 - Internal endpoint từ chối user token và yêu cầu service identity đúng audience/scope.
-- DD-303 internal search xác minh service JWT riêng: subject ai-orchestrator-service, audience knowledge-internal,
+- DD-303 internal search xác minh service JWT riêng: subject ai-processing-service, audience knowledge-internal,
   scope knowledge:search; tenant/principal/roles phải được issuer ký trong tid/principal_id/roles.
   Body chỉ được lặp lại đúng delegation, không tự chọn tenant hoặc nâng role. Identity hiện chưa phát hành
   delegation token; issuer/workload credential được tích hợp khi nối service-to-service.

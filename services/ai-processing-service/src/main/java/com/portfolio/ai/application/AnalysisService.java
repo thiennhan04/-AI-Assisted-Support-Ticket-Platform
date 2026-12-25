@@ -209,7 +209,7 @@ public class AnalysisService {
                         eventId,
                         type,
                         now,
-                        "ai-orchestrator-service",
+                        "ai-processing-service",
                         job.getCorrelationId(),
                         null,
                         job.getTenantId(),

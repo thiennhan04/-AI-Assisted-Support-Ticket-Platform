@@ -7,8 +7,8 @@
     <groupId>com.portfolio</groupId><artifactId>ticket-ai-platform</artifactId><version>0.1.0-SNAPSHOT</version>
     <relativePath>../../pom.xml</relativePath>
   </parent>
-  <artifactId>ai-orchestrator-service</artifactId>
-  <name>ai-orchestrator-service</name>
+  <artifactId>ai-processing-service</artifactId>
+  <name>ai-processing-service</name>
   <properties><spring-boot.build-image.skip>false</spring-boot.build-image.skip></properties>
   <dependencies>
     <dependency><groupId>org.testcontainers</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>

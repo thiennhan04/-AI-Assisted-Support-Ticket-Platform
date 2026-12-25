@@ -35,7 +35,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Real RabbitMQ and real HTTP calls; the HTTP server below substitutes for Identity/Orchestrator.
+ * Real RabbitMQ and real HTTP calls; the HTTP server below substitutes for Identity/AI Processing
+ * Service.
  */
 @SpringBootTest(
         properties = {
@@ -186,7 +187,7 @@ class AnalysisRequestWorkflowIT {
     }
 
     @Test
-    @DisplayName("Malformed JSON goes to DLQ without calling Identity or Orchestrator")
+    @DisplayName("Malformed JSON goes to DLQ without calling Identity or AI Processing Service")
     void malformedEventNeverCallsServices() {
         // Given
         var malformed = new Message("{broken".getBytes(StandardCharsets.UTF_8));
@@ -370,7 +371,7 @@ class AnalysisRequestWorkflowIT {
     static void configureDependencies(DynamicPropertyRegistry properties) {
         String url = "http://127.0.0.1:" + HTTP.getAddress().getPort();
         properties.add("worker.identity-url", () -> url);
-        properties.add("worker.orchestrator-url", () -> url);
+        properties.add("worker.processing-url", () -> url);
         properties.add("spring.rabbitmq.host", RABBIT::getHost);
         properties.add("spring.rabbitmq.port", RABBIT::getAmqpPort);
         properties.add("spring.rabbitmq.username", RABBIT::getAdminUsername);

@@ -2,7 +2,7 @@
 
 ## Contract tin cậy token
 
-- Ticket, Knowledge và AI Orchestrator là OAuth2 Resource Server cho API hướng người dùng.
+- Ticket, Knowledge và AI Processing là OAuth2 Resource Server cho API hướng người dùng.
 - Chỉ chấp nhận access token RS256.
 - `JWT_ISSUER`, `JWT_AUDIENCE`, `JWKS_URI` là contract triển khai bắt buộc; giá trị local mặc định trỏ tới Identity ở port 8081.
 - Signature, thời gian expiry/not-before, issuer và audience được kiểm tra trước khi ánh xạ claim thành application principal.

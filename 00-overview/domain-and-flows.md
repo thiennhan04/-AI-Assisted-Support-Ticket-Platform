@@ -74,9 +74,9 @@ stateDiagram-v2
 2. Ticket Service xác minh tenant/user, tạo ticket và event `TicketCreated` trong cùng transaction.
 3. API trả `201` mà không chờ AI.
 4. Outbox publisher phát `ticket.created.v1`.
-5. AI Worker nhận event và yêu cầu AI Orchestrator tạo/thực thi job.
-6. Orchestrator gọi model với structured schema.
-7. Orchestrator phát `ai.analysis.completed.v1` hoặc `ai.analysis.failed.v1`.
+5. AI Worker nhận event và yêu cầu AI Processing tạo/thực thi job.
+6. AI Processing Service gọi model với structured schema.
+7. AI Processing Service phát `ai.analysis.completed.v1` hoặc `ai.analysis.failed.v1`.
 8. Ticket Service chiếu kết quả theo cách idempotent.
 9. UI nhận trạng thái mới bằng polling; WebSocket/SSE là cải tiến sau này.
 
@@ -84,10 +84,10 @@ stateDiagram-v2
 
 1. Agent gửi `POST /v1/tickets/{id}/ai-drafts`.
 2. Ticket Service kiểm tra role và quyền truy cập, tạo command/outbox event rồi trả `202` kèm job ID.
-3. Worker yêu cầu Orchestrator thực thi `DRAFT_REPLY`.
-4. Orchestrator gọi Knowledge Search với tenant, danh tính agent, query và topK.
+3. Worker yêu cầu AI Processing Service thực thi `DRAFT_REPLY`.
+4. AI Processing Service gọi Knowledge Search với tenant, danh tính agent, query và topK.
 5. Knowledge Service lọc tenant/ACL trước vector search.
-6. Orchestrator đưa các chunk tìm được vào model và yêu cầu citation ID trong structured output.
+6. AI Processing Service đưa các chunk tìm được vào model và yêu cầu citation ID trong structured output.
 7. Citation ID được đối chiếu với chunk đã lấy; citation lạ khiến output bị từ chối.
 8. Completed event được chiếu vào Ticket Service.
 9. Agent sửa/duyệt draft rồi gửi bằng lệnh comment bình thường; AI không được tự gửi.

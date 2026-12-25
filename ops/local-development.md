@@ -9,7 +9,7 @@ ticket-ai-platform/
   services/
     identity-service/
     ticket-service/
-    ai-orchestrator-service/
+    ai-processing-service/
     knowledge-service/
     ai-worker/
   libs/
@@ -42,7 +42,7 @@ Dependency từ Spring Initializr:
 - AMQP cho nơi publish/consume.
 - Testcontainers PostgreSQL/RabbitMQ.
 
-AI Orchestrator bổ sung tích hợp Spring AI model. Knowledge Service bổ sung pgvector và thư viện trích xuất tài liệu. Cố định dependency version qua BOM ở root hoặc property do Renovate quản lý.
+AI Processing bổ sung tích hợp Spring AI model. Knowledge Service bổ sung pgvector và thư viện trích xuất tài liệu. Cố định dependency version qua BOM ở root hoặc property do Renovate quản lý.
 
 ## 3. Container local
 
@@ -63,7 +63,7 @@ Dùng một PostgreSQL container với database/user local riêng: `identity_db`
 ## 4. Trình tự chạy cho developer
 
 1. Khởi động hạ tầng: `docker compose up -d postgres rabbitmq redis minio otel prometheus grafana`.
-2. Chạy Identity, Ticket, Knowledge và AI Orchestrator với profile `local`.
+2. Chạy Identity, Ticket, Knowledge và AI Processing với profile `local`.
 3. Chạy Worker sau cùng.
 4. Chạy local bootstrap script để tạo tenant/admin/sample knowledge.
 5. Import `contracts/openapi.yaml` vào API client hoặc sinh frontend client.
@@ -114,7 +114,7 @@ Public key được công bố tại `http://localhost:8081/.well-known/jwks.jso
 
 ### Chạy resource service ở local (DD-103)
 
-Chạy Identity trước, sau đó cấu hình Ticket, Knowledge hoặc AI Orchestrator với cùng token contract:
+Chạy Identity trước, sau đó cấu hình Ticket, Knowledge hoặc AI Processing với cùng token contract:
 
 ```powershell
 $env:JWT_ISSUER = "http://localhost:8081"

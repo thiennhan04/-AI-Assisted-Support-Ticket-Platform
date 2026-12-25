@@ -27,7 +27,7 @@
 | `JWKS_URI` | service ngoài Identity | Identity JWKS URL |
 | `INTERNAL_AUTH_*` | internal caller | cấu hình workload credential |
 
-## 3. Biến của AI Orchestrator
+## 3. Biến của AI Processing
 
 | Biến | Mặc định | Mục đích |
 |---|---:|---|
@@ -64,7 +64,7 @@
 - `WORKER_DRAFT_CONCURRENCY=5`
 - `WORKER_INGEST_CONCURRENCY=2`
 - `WORKER_JOB_TIMEOUT=60s`
-- `AI_ORCHESTRATOR_BASE_URL=http://ai-orchestrator-service:8083`
+- `AI_PROCESSING_URL=http://ai-processing-service:8083` (Worker: `worker.processing-url`)
 - `KNOWLEDGE_BASE_URL=http://knowledge-service:8084`
 
 ## 6. Feature flag

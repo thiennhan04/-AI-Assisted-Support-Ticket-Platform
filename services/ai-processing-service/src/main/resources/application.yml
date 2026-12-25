@@ -9,7 +9,7 @@ spring:
     template:
       mandatory: true
   application:
-    name: ai-orchestrator-service
+    name: ai-processing-service
   jackson:
     deserialization:
       fail-on-unknown-properties: true

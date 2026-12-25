@@ -25,7 +25,7 @@ security:
     issuer: ${SERVICE_JWT_ISSUER:http://localhost:8081}
     jwk-set-uri: ${SERVICE_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
     audience: knowledge-internal
-    subject: ai-orchestrator-service
+    subject: ai-processing-service
   jwt:
     issuer: ${JWT_ISSUER:http://localhost:8081}
     audience: ${JWT_AUDIENCE:ticket-platform}

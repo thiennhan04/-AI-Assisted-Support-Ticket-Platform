@@ -12,11 +12,20 @@ Tech stack mục tiêu: Java 21, Spring Boot 3.x, PostgreSQL 16, pgvector, Rabbi
 
 ## 2. Bản đồ service
 
+Service xử lý AI có tên `ai-processing-service`, class khởi động `AiProcessingApplication`.
+Worker cấu hình URL qua `AI_PROCESSING_URL` / `worker.processing-url`; port vẫn là 8083,
+DB vẫn là `ai_db`, các API và tên queue không đổi. Khi cập nhật, import lại Maven và sửa Run Configuration
+trong IDE sang module/class mới. Event cũ đang chờ vẫn được Ticket nhận trong giai đoạn chuyển tên.
+Nếu có URL Worker cấu hình riêng, đổi `ORCHESTRATOR_URL` thành `AI_PROCESSING_URL`
+và `worker.orchestrator-url` thành `worker.processing-url`. Không còn đọc hai tên cấu hình cũ.
+Knowledge internal search dùng service JWT subject mới `ai-processing-service`; không đổi subject `ai-worker`
+trong token Worker gọi AI job. Khởi động lại các service liên quan sau khi cập nhật.
+
 | Service | Trách nhiệm | Port | Nơi sở hữu dữ liệu |
 |---|---|---:|---|
 | Identity Service | User, role, login, refresh/revocation và phát JWT | 8081 | `identity_db` |
 | Ticket Service | Ticket, comment, attachment, chuyển trạng thái, audit và projection kết quả AI | 8082 | `ticket_db` |
-| AI Orchestrator Service | Điều phối prompt, structured output, trừu tượng model provider, AI job và feedback | 8083 | `ai_db` |
+| AI Processing Service | Điều phối prompt, structured output, trừu tượng model provider, AI job và feedback | 8083 | `ai_db` |
 | Knowledge Service | Nhập tài liệu, chia chunk, embedding, vector search và citation | 8084 | `knowledge_db` + object storage |
 | AI Worker | Consume domain event và chạy job AI analysis/draft | không có | không có business DB |
 
@@ -31,7 +40,7 @@ Luồng analysis tự động đã có hướng dẫn riêng: [Ngày 3 – Ticke
 3. Triển khai Ticket Service CRUD và status state machine.
 4. Thêm transactional outbox và publish RabbitMQ.
 5. Triển khai ingestion và search của Knowledge Service.
-6. Triển khai AI Orchestrator với fake provider trước.
+6. Triển khai AI Processing với fake provider trước.
 7. Triển khai AI Worker và luồng event end-to-end.
 8. Thay fake provider bằng adapter LLM thật.
 9. Thêm metric, security control và evaluation test.
@@ -85,7 +94,7 @@ Luồng analysis tự động đã có hướng dẫn riêng: [Ngày 3 – Ticke
 4. Ticket Service: CRUD, phân quyền tenant, state machine, optimistic locking và audit.
 5. Transactional outbox và event contract.
 6. Knowledge Service: upload, extraction, chunking và fake embedding.
-7. AI Orchestrator: bắt đầu bằng deterministic fake provider.
+7. AI Processing: bắt đầu bằng deterministic fake provider.
 8. AI Worker: nối luồng event end-to-end, retry và DLQ.
 9. Chỉ tích hợp model/embedding provider thật sau khi luồng fake ổn định.
 10. Cuối cùng hoàn thiện security hardening, observability, evaluation và performance test.
@@ -96,7 +105,7 @@ Luồng analysis tự động đã có hướng dẫn riêng: [Ngày 3 – Ticke
 |---|---|---|
 | Identity | `com.portfolio.identity.IdentityServiceApplication` | Web, Validation, Security, OAuth2 Resource Server/JOSE, JPA, Flyway, PostgreSQL, AMQP, Actuator |
 | Ticket | `com.portfolio.ticket.TicketServiceApplication` | Web, Validation, Security, OAuth2 Resource Server, JPA, Flyway, PostgreSQL, AMQP, Actuator |
-| AI Orchestrator | `com.portfolio.ai.AiOrchestratorApplication` | Web, Validation, Security, JPA, Flyway, PostgreSQL, AMQP, Redis, Actuator |
+| AI Processing | `com.portfolio.ai.AiProcessingApplication` | Web, Validation, Security, JPA, Flyway, PostgreSQL, AMQP, Redis, Actuator |
 | Knowledge | `com.portfolio.knowledge.KnowledgeServiceApplication` | Web, Validation, Security, OAuth2 Resource Server, JPA, Flyway, PostgreSQL, AMQP, Actuator |
 | AI Worker | `com.portfolio.worker.AiWorkerApplication` | Spring Boot core, Spring Web client, AMQP, Redis, Actuator |
 

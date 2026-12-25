@@ -16,7 +16,7 @@ import org.springframework.web.client.RestClient;
 @ConditionalOnProperty(name = "worker.analysis.enabled", havingValue = "true")
 public class AnalysisJobClient {
     private final RestClient identity;
-    private final RestClient orchestrator;
+    private final RestClient processingClient;
     private final ObjectMapper mapper;
     private final String clientId;
     private final String clientSecret;
@@ -24,7 +24,7 @@ public class AnalysisJobClient {
     public AnalysisJobClient(
             ObjectMapper mapper,
             @Value("${worker.identity-url:http://localhost:8081}") String identityUrl,
-            @Value("${worker.orchestrator-url:http://localhost:8083}") String orchestratorUrl,
+            @Value("${worker.processing-url:http://localhost:8083}") String processingUrl,
             @Value("${worker.client-id:ai-worker}") String clientId,
             @Value("${worker.client-secret:}") String clientSecret,
             @Value("${worker.read-timeout:60s}") Duration readTimeout) {
@@ -36,11 +36,8 @@ public class AnalysisJobClient {
         requestFactory.setReadTimeout(readTimeout);
         this.identity =
                 RestClient.builder().baseUrl(identityUrl).requestFactory(requestFactory).build();
-        this.orchestrator =
-                RestClient.builder()
-                        .baseUrl(orchestratorUrl)
-                        .requestFactory(requestFactory)
-                        .build();
+        this.processingClient =
+                RestClient.builder().baseUrl(processingUrl).requestFactory(requestFactory).build();
         this.mapper = mapper;
         this.clientId = clientId;
         this.clientSecret = clientSecret;
@@ -92,7 +89,7 @@ public class AnalysisJobClient {
         jobRequest.put("correlationId", correlationId);
         jobRequest.set("input", input);
         var createdJob =
-                orchestrator
+                processingClient
                         .post()
                         .uri("/internal/v1/ai-jobs")
                         .headers(
@@ -112,7 +109,7 @@ public class AnalysisJobClient {
 
         // 3. Only acknowledge the queue message after a terminal job has been confirmed.
         var completedJob =
-                orchestrator
+                processingClient
                         .post()
                         .uri("/internal/v1/ai-jobs/{id}/execute", request.jobId())
                         .headers(

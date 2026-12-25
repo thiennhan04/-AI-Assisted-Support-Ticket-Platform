@@ -671,6 +671,71 @@ class TicketAnalysisIT {
         assertThat(rejectedBody).isEqualTo(malformedJson);
     }
 
+    @Test
+    @DisplayName("Results queued before the service rename can still be received")
+    void receivesResultQueuedBeforeServiceRename() throws Exception {
+        // Given: an old producer name remains in an already queued event.
+        var result = successfulAnalysis(0, Instant.now());
+        var eventId = UUID.randomUUID();
+        var event =
+                new EventEnvelope<>(
+                        eventId,
+                        AiAnalysisCompletedV1.EVENT_TYPE,
+                        Instant.now(),
+                        "ai-orchestrator-service",
+                        "rename-compatibility-test",
+                        null,
+                        tenantId,
+                        ticket.id(),
+                        1,
+                        result);
+        var eventJson = objectMapper.writeValueAsString(event);
+
+        // When
+        rabbitTemplate.convertAndSend(
+                "platform.domain.x", AiAnalysisCompletedV1.EVENT_TYPE, eventJson);
+
+        // Then
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(
+                        () -> {
+                            var savedResult =
+                                    analysisRepository.findByTenantIdAndJobId(
+                                            tenantId, result.jobId());
+                            assertThat(savedResult).isPresent();
+                        });
+    }
+
+    @Test
+    @DisplayName("Renaming the service does not allow results from an unrelated producer")
+    void rejectsResultFromUnrelatedProducerAfterRename() throws Exception {
+        // Given
+        var result = successfulAnalysis(0, Instant.now());
+        var event =
+                new EventEnvelope<>(
+                        UUID.randomUUID(),
+                        AiAnalysisCompletedV1.EVENT_TYPE,
+                        Instant.now(),
+                        "unrelated-service",
+                        "rename-producer-test",
+                        null,
+                        tenantId,
+                        ticket.id(),
+                        1,
+                        result);
+        var eventJson = objectMapper.writeValueAsString(event);
+
+        // When
+        rabbitTemplate.convertAndSend(
+                "platform.domain.x", AiAnalysisCompletedV1.EVENT_TYPE, eventJson);
+
+        // Then
+        var rejectedMessage = rabbitTemplate.receive("ticket.ai-analysis.dlq", 10000);
+        assertThat(rejectedMessage).isNotNull();
+        var savedResult = analysisRepository.findByTenantIdAndJobId(tenantId, result.jobId());
+        assertThat(savedResult).isEmpty();
+    }
+
     // Test fixtures and infrastructure. Test methods above are the main reading path.
 
     @BeforeEach
@@ -750,7 +815,7 @@ class TicketAnalysisIT {
                         eventId,
                         AiAnalysisCompletedV1.EVENT_TYPE,
                         Instant.now(),
-                        "ai-orchestrator-service",
+                        "ai-processing-service",
                         "analysis-test",
                         null,
                         tenantId,

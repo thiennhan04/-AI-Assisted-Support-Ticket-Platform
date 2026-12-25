@@ -91,7 +91,7 @@ class KnowledgeSearchSecurityTest {
         when(search.search(any(), anyString(), anyInt(), anyList())).thenReturn(List.of());
         var token =
                 token(
-                        "ai-orchestrator-service",
+                        "ai-processing-service",
                         "knowledge-internal",
                         "knowledge:search",
                         Instant.now().plusSeconds(60));
@@ -116,7 +116,7 @@ class KnowledgeSearchSecurityTest {
     void deniesTenantSpoofingEvenForAuthenticatedService() throws Exception {
         var token =
                 token(
-                        "ai-orchestrator-service",
+                        "ai-processing-service",
                         "knowledge-internal",
                         "knowledge:search",
                         Instant.now().plusSeconds(60));
@@ -136,12 +136,12 @@ class KnowledgeSearchSecurityTest {
                 List.of(
                         token(USER.toString(), "ticket-platform", "knowledge:search", validUntil),
                         token(
-                                "ai-orchestrator-service",
+                                "ai-processing-service",
                                 "ticket-platform",
                                 "knowledge:search",
                                 validUntil),
                         token(
-                                "ai-orchestrator-service",
+                                "ai-processing-service",
                                 "knowledge-internal",
                                 "knowledge:search",
                                 Instant.now().minusSeconds(120)))) {
@@ -152,7 +152,7 @@ class KnowledgeSearchSecurityTest {
                                     .content(body(TENANT)))
                     .andExpect(status().isUnauthorized());
         }
-        var noScope = token("ai-orchestrator-service", "knowledge-internal", "other", validUntil);
+        var noScope = token("ai-processing-service", "knowledge-internal", "other", validUntil);
         mvc.perform(
                         post(PATH)
                                 .header("Authorization", "Bearer " + noScope)
@@ -168,7 +168,7 @@ class KnowledgeSearchSecurityTest {
                 .andExpect(status().isUnauthorized());
         var token =
                 token(
-                        "ai-orchestrator-service",
+                        "ai-processing-service",
                         "knowledge-internal",
                         "knowledge:search",
                         Instant.now().plusSeconds(60));

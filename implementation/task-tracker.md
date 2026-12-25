@@ -4,6 +4,17 @@ Cập nhật lần cuối: 2026-12-25
 
 Milestone hiện tại: **Ngày 3 – Tự động hóa yêu cầu phân tích ticket**
 
+Đổi tên ngày 2026-12-25: module `ai-processing-service`, main class `AiProcessingApplication`,
+Worker dùng `AI_PROCESSING_URL`/`worker.processing-url`. Port, DB, API, queue và migration cũ giữ nguyên.
+Tên producer event mới và subject Knowledge service JWT đã đồng bộ; Ticket vẫn nhận producer cũ cho backlog.
+Đã kiểm chứng refactor đổi tên ngày 2026-12-25: offline clean verify bốn module liên quan PASS,
+234 test, không lỗi/skipped (Ticket 14 unit/security + 44 IT, AI Processing 38 + 36,
+Knowledge 60 + 29, Worker 4 + 9). Bao gồm producer mới, backlog producer cũ và từ chối producer lạ.
+JAR dùng đúng Start-Class `com.portfolio.ai.AiProcessingApplication`; migration V001/V002 giữ nguyên.
+Lượt root verify ban đầu bị lỗi timeout khi khởi động RabbitMQ; lượt verify tiếp tục buổi tối đã PASS.
+Khi chạy IDE cần Reload Maven và cập nhật Run Configuration;
+Worker đổi cấu hình URL cũ sang `AI_PROCESSING_URL`/`worker.processing-url`.
+
 Ngày 3: [Tự động hóa yêu cầu analysis](day-3-analysis-workflow.md).
 API request, snapshot/outbox/audit và Worker nhận yêu cầu explicit với retry/DLQ đã triển khai,
 commit/push theo yêu cầu ngày 2026-12-25. Kiểm thử ngày 2026-12-06 tại ba module: Ticket 14 unit/security + 42 IT, AI 38 unit/security + 36 IT,
@@ -54,7 +65,7 @@ Trạng thái: `[x]` Đã kiểm thử, commit và push `65799ea` ngày 2026-12-
 - [x] Identity cấp service JWT 5 phút cho Worker có bcrypt credential và tenant allowlist; tắt mặc định.
 - [x] Migration AI V001, entity/repository JPA trực tiếp, profile local và contract internal riêng.
 - [x] Refactor theo convention đơn giản: bỏ repository port/adapter/entity mapping; giữ API/schema; verify lại 22 unit/security + 15 IT thành công.
-- [x] Clean verify toàn monorepo thành công; Orchestrator cuối cùng 22 unit/security + 15 IT, Identity 10 unit + 18 IT.
+- [x] Clean verify toàn monorepo thành công; AI Processing Service cuối cùng 22 unit/security + 15 IT, Identity 10 unit + 18 IT.
 - [x] Bàn giao commit theo yêu cầu ngày 2026-12-02.
 - [x] Đã push theo yêu cầu, commit `65799ea`.
 
@@ -186,7 +197,7 @@ Tiến độ: **4/4**
 
 Tiến độ: **4/4**
 
-## Epic 4 - AI orchestration
+## Epic 4 - AI processing
 
 | Trạng thái | Task | Kết quả dự kiến | Commit |
 |---|---|---|---|

@@ -42,7 +42,7 @@ Migration mới là `V006__ticket_analysis_requests.sql`, không sửa các migr
 - Khi nhận kết quả, GET trả SUCCEEDED/FAILED như DD-402. Không sửa category/priority hay version của ticket.
 - Sửa nội dung làm contentVersion tăng; yêu cầu tiếp theo tạo job mới và kết quả cũ vẫn được giữ.
 - Cùng nội dung và người yêu cầu trả lại cùng job, kể cả khi job đã FAILED. Chưa có lệnh reset terminal job.
-- Input gửi Orchestrator có thêm `requestId` bằng job ID. Nó tách yêu cầu mới khỏi các job tạo thủ công trước đó
+- Input gửi AI Processing Service có thêm `requestId` bằng job ID. Nó tách yêu cầu mới khỏi các job tạo thủ công trước đó
   có cùng nội dung; snapshot này ổn định khi retry. Parser phân tích chỉ lấy ba field nội dung đã cho phép.
 - Request API từ chối snapshot vượt giới hạn byte trước khi ghi outbox, không để Worker thử vô ích.
 
@@ -51,7 +51,7 @@ Migration mới là `V006__ticket_analysis_requests.sql`, không sửa các migr
 - Lần gửi đầu + bốn lần retry sau 10 giây, 1 phút, 5 phút, 30 phút.
 - HTTP 408/429/5xx, mất kết nối/timeout, job còn RUNNING: retry cùng event/job ID.
 - Event sai hoặc HTTP 4xx khác: đưa thẳng vào `ai.ticket-analysis.dlq`.
-- Job terminal FAILED đã được xử lý: ACK; lỗi nghiệp vụ đi qua result outbox của Orchestrator, không tạo job mới.
+- Job terminal FAILED đã được xử lý: ACK; lỗi nghiệp vụ đi qua result outbox của AI Processing Service, không tạo job mới.
 - Message gửi sang retry/DLQ có publisher confirm + mandatory routing rồi mới ACK message gốc.
   Khi broker hand-off lỗi, NACK/requeue message gốc. Crash có thể tạo delivery trùng; service job xử lý idempotent.
 - Request, retry và DLQ dùng quorum queue. Retry queue bật dead-letter at-least-once và overflow reject-publish
@@ -68,7 +68,7 @@ replay nguyên message từ DLQ, không tạo ID mới. DD-501/502 vẫn để t
 
 ## Chạy local
 
-Chạy PostgreSQL, Redis, RabbitMQ và Identity/Ticket/Orchestrator như DD-402. Identity local cần seed user.
+Chạy PostgreSQL, Redis, RabbitMQ và Identity/Ticket/AI Processing Service như DD-402. Identity local cần seed user.
 Worker là ứng dụng không có HTTP server, không cần DB riêng.
 
 Identity cần cấu hình:
@@ -85,7 +85,7 @@ Worker cần cấu hình:
 WORKER_ANALYSIS_ENABLED=true
 WORKER_CLIENT_SECRET=<secret plaintext tương ứng bcrypt bên Identity>
 IDENTITY_URL=http://localhost:8081
-ORCHESTRATOR_URL=http://localhost:8083
+AI_PROCESSING_URL=http://localhost:8083
 RABBITMQ_HOST=localhost
 RABBITMQ_PORT=5672
 RABBITMQ_USERNAME=platform
@@ -96,7 +96,7 @@ Không commit secret thực. Ngoài localhost phải dùng TLS và giới hạn 
 được tin cậy để delegation, không nhận message trực tiếp từ browser hay người dùng cuối.
 
 Ticket: bật `OUTBOX_PUBLISHER_ENABLED=true`, `AI_ANALYSIS_CONSUMER_ENABLED=true`.
-Orchestrator: bật `AI_RESULTS_ENABLED=true`; hiện model vẫn là fake.
+AI Processing Service: bật `AI_RESULTS_ENABLED=true`; hiện model vẫn là fake.
 Khởi động Worker trước khi test; các event cũ chưa có route vẫn được Ticket outbox giữ để retry.
 
 Prefetch 10, concurrency 2, connect timeout 3 giây, read timeout mặc định 60 giây,
@@ -127,12 +127,12 @@ không tự kết luận QUEUED là phân tích đã thành công. Xem log mã l
 - `repeatingRequestReusesJobAndOutboxEvent`: không ghi trùng request/event/audit.
 - `queuedEventKeepsOriginalContentSnapshot`: không phân tích nhầm phiên bản mới hơn.
 - `failedAuditRollsBackAnalysisRequestAndOutbox`: transaction atomic.
-- `AnalysisRequestWorkflowIT.queuedRequestCreatesAndExecutesJob`: broker thật, HTTP thật tới stub Identity/Orchestrator.
+- `AnalysisRequestWorkflowIT.queuedRequestCreatesAndExecutesJob`: broker thật, HTTP thật tới stub Identity/AI Processing Service.
 - Các test tiếp theo tách riêng duplicate, HTTP 503, RUNNING, HTTP 401, retry hết lượt, JSON sai và sai định danh.
 
-HTTP stub không thay thế kiểm thử business DD-401/402 đã có trong Orchestrator; không gọi LLM thật hoặc dùng tiền API.
+HTTP stub không thay thế kiểm thử business DD-401/402 đã có trong AI Processing Service; không gọi LLM thật hoặc dùng tiền API.
 
-Kiểm thử ngày 2026-12-06: Ticket 14 unit/security + 42 IT, Orchestrator 38 unit/security + 36 IT,
+Kiểm thử ngày 2026-12-06: Ticket 14 unit/security + 42 IT, AI Processing Service 38 unit/security + 36 IT,
 Worker 4 unit + 9 IT; tổng 143 test PASS, không lỗi/skipped. Worker unit test còn kiểm tra ACK sau confirm,
 broker publish lỗi và broker NACK đều không làm mất message gốc.
 

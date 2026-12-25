@@ -25,7 +25,7 @@
 - Optimistic locking và idempotency.
 - Outbox atomicity và duplicate consumer event.
 
-### AI Orchestrator
+### AI Processing
 
 - Job idempotency và xung đột input hash.
 - Strict schema validation và một lần repair.

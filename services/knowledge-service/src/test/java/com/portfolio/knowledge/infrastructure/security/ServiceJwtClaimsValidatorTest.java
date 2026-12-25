@@ -10,11 +10,11 @@ import org.springframework.security.oauth2.jwt.Jwt;
 
 class ServiceJwtClaimsValidatorTest {
     private final ServiceJwtClaimsValidator validator =
-            new ServiceJwtClaimsValidator("knowledge-internal", "ai-orchestrator-service");
+            new ServiceJwtClaimsValidator("knowledge-internal", "ai-processing-service");
 
     @Test
     void acceptsTenantBoundSignedDelegationForKnownService() {
-        var token = token("ai-orchestrator-service", "knowledge-internal", List.of("AGENT"));
+        var token = token("ai-processing-service", "knowledge-internal", List.of("AGENT"));
         assertThat(validator.validate(token).hasErrors()).isFalse();
         var caller = ServiceJwtClaimsValidator.delegatedCaller(token);
         assertThat(caller.tenantId().toString()).isEqualTo(token.getClaimAsString("tid"));
@@ -35,7 +35,7 @@ class ServiceJwtClaimsValidatorTest {
                         validator
                                 .validate(
                                         token(
-                                                "ai-orchestrator-service",
+                                                "ai-processing-service",
                                                 "ticket-platform",
                                                 List.of("AGENT")))
                                 .hasErrors())
@@ -44,7 +44,7 @@ class ServiceJwtClaimsValidatorTest {
                         validator
                                 .validate(
                                         token(
-                                                "ai-orchestrator-service",
+                                                "ai-processing-service",
                                                 "knowledge-internal",
                                                 List.of("SUPERUSER")))
                                 .hasErrors())

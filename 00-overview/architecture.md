@@ -6,7 +6,7 @@ Nền tảng gồm các service có thể triển khai độc lập, mỗi servi
 được dùng cho thao tác đọc/lệnh từ người dùng cần phản hồi ngay. RabbitMQ được dùng cho tác vụ AI
 chạy lâu và truyền domain event.
 
-AI được cô lập sau AI Orchestrator để Ticket Service không phụ thuộc trực tiếp vào SDK của LLM.
+AI được cô lập sau AI Processing để Ticket Service không phụ thuộc trực tiếp vào SDK của LLM.
 Knowledge Service được tách riêng vì có vòng đời dữ liệu, vector index và mô hình phân quyền riêng.
 
 ## 2. Các thành phần logic
@@ -19,7 +19,7 @@ flowchart TD
   Gateway --> Knowledge[Knowledge Service]
   Ticket --> Broker[RabbitMQ]
   Broker --> Worker[AI Worker]
-  Worker --> AI[AI Orchestrator]
+  Worker --> AI[AI Processing]
   AI --> Knowledge
   AI --> Provider[LLM provider]
   AI --> Broker
@@ -38,7 +38,7 @@ profile, ticket hay quyền truy cập knowledge ngoài các identity claim.
 Là nguồn dữ liệu chuẩn cho quy trình ticket. Service sở hữu trạng thái hiện tại của ticket và bản
 chiếu kết quả AI cần cho UI. Không được chứa prompt hoặc mã SDK riêng của nhà cung cấp AI.
 
-### AI Orchestrator Service
+### AI Processing Service
 
 Sở hữu AI job, prompt template, lời gọi provider, kiểm tra output, usage record và phản hồi người
 dùng. Không được cập nhật trực tiếp bảng của Ticket Service.
@@ -58,9 +58,9 @@ lease/idempotency key; business state luôn nằm tại service sở hữu.
 | Bên gọi | Bên nhận | Cách gọi | Mục đích | Timeout | Retry |
 |---|---|---|---|---:|---|
 | Client | Gateway/services | REST | Lệnh và truy vấn của người dùng | 15 s | client chỉ retry GET an toàn |
-| Worker | AI Orchestrator | REST | Thực thi AI job | 60 s | 2 lần, exponential backoff |
-| AI Orchestrator | Knowledge Service | REST | Lấy ngữ cảnh có căn cứ | 3 s | 1 lần |
-| AI Orchestrator | LLM provider | SDK/HTTPS | Sinh output có cấu trúc | 30 s | 2 lần với lỗi cho phép retry |
+| Worker | AI Processing | REST | Thực thi AI job | 60 s | 2 lần, exponential backoff |
+| AI Processing | Knowledge Service | REST | Lấy ngữ cảnh có căn cứ | 3 s | 1 lần |
+| AI Processing | LLM provider | SDK/HTTPS | Sinh output có cấu trúc | 30 s | 2 lần với lỗi cho phép retry |
 | Services | RabbitMQ | event | Truyền domain/result event | async | broker redelivery + DLQ |
 
 Không service nào được gọi đồng bộ sang service khác khi đang giữ database transaction.
@@ -71,7 +71,7 @@ Không service nào được gọi đồng bộ sang service khác khi đang gi�
 - Cấm join xuyên database.
 - Ticket Service lưu `ai_analysis_id`, các field đã chọn và snapshot trình bày, không lưu nội bộ
   prompt của AI.
-- AI Orchestrator chỉ giữ snapshot nội dung ticket trong thời gian cần cho audit; mặc định 30 ngày.
+- AI Processing chỉ giữ snapshot nội dung ticket trong thời gian cần cho audit; mặc định 30 ngày.
 - Knowledge Service chỉ trả citation ID và excerpt sau khi lọc tenant và ACL.
 
 ## 6. Mẫu thiết kế bảo đảm độ tin cậy
@@ -88,7 +88,7 @@ event chỉ được áp dụng logic một lần. Business change và processed
 
 ### Circuit breaker
 
-AI Orchestrator mở circuit của provider khi tỷ lệ lỗi đạt 50% trong sliding window 20 lần gọi, tối
+AI Processing mở circuit của provider khi tỷ lệ lỗi đạt 50% trong sliding window 20 lần gọi, tối
 thiểu 10 lần. Circuit mở 30 giây. Trong thời gian này job chuyển thành `RETRY_SCHEDULED`, còn core API
 vẫn hoạt động bình thường.
 

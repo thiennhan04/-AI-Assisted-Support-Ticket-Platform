@@ -14,6 +14,9 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 @ConditionalOnProperty(name = "ticket.ai-analysis.enabled", havingValue = "true")
 public class TicketAnalysisConsumer {
+    private static final String RESULT_PRODUCER = "ai-processing-service";
+    // Drain events already persisted before the service rename. Remove after the backlog is empty.
+    private static final String LEGACY_RESULT_PRODUCER = "ai-orchestrator-service";
     private final TicketAnalysisService service;
     private final ObjectMapper mapper;
 
@@ -52,7 +55,10 @@ public class TicketAnalysisConsumer {
             if (message.getBody().length > 65536)
                 throw new IllegalArgumentException("Event exceeds size limit");
             var envelope = mapper.readTree(message.getBody());
-            if (!"ai-orchestrator-service".equals(envelope.path("producer").asText())
+            String producer = envelope.path("producer").asText();
+            boolean knownProducer =
+                    RESULT_PRODUCER.equals(producer) || LEGACY_RESULT_PRODUCER.equals(producer);
+            if (!knownProducer
                     || !envelope.path("schemaVersion").isInt()
                     || envelope.path("schemaVersion").intValue() != 1)
                 throw new IllegalArgumentException("Unsupported result envelope");

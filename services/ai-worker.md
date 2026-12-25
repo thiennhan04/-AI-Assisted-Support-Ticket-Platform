@@ -68,7 +68,7 @@ Lỗi vĩnh viễn:
 Scheduled reconciliation job chạy mỗi 15 phút:
 
 - Tìm các AI request trong Ticket Service vẫn ở trạng thái `QUEUED` quá năm phút.
-- Kiểm tra AI Orchestrator theo job ID.
+- Kiểm tra AI Processing theo job ID.
 - Phát lại request bị thiếu với cùng job/event identity.
 - Không bao giờ tạo logical job ID mới.
 

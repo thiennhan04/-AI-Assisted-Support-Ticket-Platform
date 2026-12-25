@@ -1,4 +1,4 @@
-# AI Orchestrator Service - Thiết kế chi tiết
+# AI Processing Service - Thiết kế chi tiết
 
 ## 1. Trách nhiệm
 
@@ -39,7 +39,7 @@ com.portfolio.ai
 
 ### Caller đã xác thực
 
-AI Orchestrator tự kiểm tra access token người dùng dùng RS256 bằng JWKS của Identity, rồi ánh xạ các claim
+AI Processing tự kiểm tra access token người dùng dùng RS256 bằng JWKS của Identity, rồi ánh xạ các claim
 `sub`, `tid` và `roles` đã được xác minh vào `com.portfolio.ai.application.AuthenticatedPrincipal`. API
 quản trị prompt có thể dùng các role authority từ principal này. Access token người dùng bị từ chối tại
 `/internal/**`. DD-401 xác minh service JWT riêng từ Identity: subject `ai-worker`, audience `ai-internal`,
