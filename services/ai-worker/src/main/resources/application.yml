@@ -3,3 +3,27 @@ spring:
     name: ai-worker
   main:
     web-application-type: none
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:platform}
+    password: ${RABBITMQ_PASSWORD:local-rabbitmq}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        acknowledge-mode: manual
+        prefetch: 10
+        concurrency: 2
+        shutdown-timeout: 60s
+
+worker:
+  analysis:
+    enabled: ${WORKER_ANALYSIS_ENABLED:false}
+  identity-url: ${IDENTITY_URL:http://localhost:8081}
+  orchestrator-url: ${ORCHESTRATOR_URL:http://localhost:8083}
+  client-id: ${WORKER_CLIENT_ID:ai-worker}
+  client-secret: ${WORKER_CLIENT_SECRET:}
+  read-timeout: ${WORKER_READ_TIMEOUT:60s}

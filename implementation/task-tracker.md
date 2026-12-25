@@ -1,8 +1,17 @@
 # Theo dõi task triển khai
 
-Cập nhật lần cuối: 2026-12-06
+Cập nhật lần cuối: 2026-12-25
 
-Milestone hiện tại: **Ngày 2 – DD-402 phân tích ticket và projection analysis**
+Milestone hiện tại: **Ngày 3 – Tự động hóa yêu cầu phân tích ticket**
+
+Ngày 3: [Tự động hóa yêu cầu analysis](day-3-analysis-workflow.md).
+API request, snapshot/outbox/audit và Worker nhận yêu cầu explicit với retry/DLQ đã triển khai,
+commit/push theo yêu cầu ngày 2026-12-25. Kiểm thử ngày 2026-12-06 tại ba module: Ticket 14 unit/security + 42 IT, AI 38 unit/security + 36 IT,
+Worker 4 unit + 9 IT: 143 test PASS, không lỗi/skipped.
+Smoke bốn service thật và PostgreSQL/RabbitMQ/Redis tạm riêng PASS: request → Worker → job/execute → result,
+gửi lại chỉ một model call, sửa nội dung tạo job mới và stale, không ghi đè priority. Đã sửa constructor injection
+của TicketOutboxPublisher khi bật thật và bổ sung unit test hồi quy. Không thay đổi DB local.
+Không đánh dấu toàn bộ DD-501/502 hoàn tất: draft, knowledge, reconciliation và recovery còn thiếu.
 
 Hoàn thành đã commit/push: **15/24 task (63%)**
 
@@ -32,8 +41,8 @@ Trạng thái: `[x]` Đã triển khai, kiểm thử và bàn giao commit/push n
 - [x] Refactor ba class test DD-402 ngày 2026-12-03: Given/When/Then, tên biến rõ nghĩa, tách tình huống gộp, JSON text block, setup/helper cuối file; không đổi production code hoặc thêm class trung gian. Verify hai module liên quan PASS: AI 38 unit/security + 36 IT, Ticket 13 unit/security + 33 IT (120 test, không lỗi/skipped).
 - [x] Commit/push theo yêu cầu ngày 2026-12-06.
 
-Ngày 3 tiếp tục Worker tự nhận yêu cầu, gọi job/execute và tracking request. Chưa đánh dấu DD-501/502
-hoàn tất vì retry/recovery tổng thể và draft còn chưa triển khai.
+Ngày 3 đã nối Worker tự nhận yêu cầu analysis explicit, gọi job/execute và tracking request.
+Chưa đánh dấu DD-501/502 hoàn tất vì retry/recovery tổng thể và draft còn chưa triển khai.
 
 ### DD-401 - Vòng đời AI job
 
@@ -192,8 +201,8 @@ Tiến độ: **1/4**
 
 | Trạng thái | Task | Kết quả dự kiến | Commit |
 |---|---|---|---|
-| [~] | DD-501 Event consumer/retry/DLQ | Ngày 2 nối đường trả kết quả; Worker và recovery đầy đủ còn thiếu | Đã commit phần Ngày 2 |
-| [~] | DD-502 Ticket AI projection | Ngày 2 làm analysis; draft và tracking trạng thái còn thiếu | Đã commit phần analysis |
+| [~] | DD-501 Event consumer/retry/DLQ | Ngày 3 có Worker analysis explicit và delayed retry/DLQ; draft/knowledge/recovery còn thiếu | Đã bàn giao phần Ngày 3 |
+| [~] | DD-502 Ticket AI projection | Analysis và request tracking đã có; draft và trạng thái vận hành đầy đủ còn thiếu | Đã bàn giao phần Ngày 3 |
 | [ ] | DD-503 Phê duyệt draft/feedback | Comment được con người duyệt và feedback event | - |
 
 Tiến độ: **0/3**

@@ -47,6 +47,17 @@ Topic exchange: `platform.domain.x`.
 
 ## 3. Định nghĩa payload
 
+### `ticket.analysis.requested.v1`
+
+Ngày 3: POST `/v1/tickets/{id}/ai-analysis` ghi request/outbox/audit nguyên tử. Producer `ticket-service`,
+eventId = jobId, subjectId = ticketId, correlationId = jobId. Payload gồm jobId, ticketId, requestedBy,
+subject, description, contentVersion theo snapshot lúc yêu cầu. Không nhận tenant/role/job ID do client tự chọn.
+Schema: [ticket.analysis.requested.v1](event-schemas/ticket.analysis.requested.v1.schema.json).
+Queue `ai.ticket-analysis.q` chỉ bind yêu cầu explicit này; chưa bind `ticket.created.v1` trong đợt hiện tại.
+Worker lấy service JWT theo tenant/requestedBy, tạo và execute job với cùng identity khi retry.
+Retry 10s/1m/5m/30m rồi `ai.ticket-analysis.dlq`; giữ eventId, cập nhật attempt/lastErrorCode.
+Chi tiết và giới hạn: [Ngày 3](../implementation/day-3-analysis-workflow.md).
+
 ### `ai.analysis.completed.v1` và `ai.analysis.failed.v1`
 
 Ngày 2 (DD-402 + phần analysis DD-502) đã nối Orchestrator → RabbitMQ → Ticket.
@@ -63,7 +74,7 @@ inputContentVersion là field bổ sung nullable khi input lỗi trước khi x�
 
 Consumer bỏ qua field bổ sung, xác minh định danh/type/schema/producer, giữ tenant isolation và dedup.
 Result không tự cập nhật category/priority. Nhân viên đọc qua GET `/v1/tickets/{id}/ai-analysis`;
-stale tính từ contentVersion hiện tại. Worker tự kích hoạt job vẫn thuộc DD-501.
+stale tính từ contentVersion hiện tại. Ngày 3 đã nối Worker cho yêu cầu analysis explicit; các luồng khác của DD-501 còn thiếu.
 
 ### `knowledge.ingest.requested.v1`
 

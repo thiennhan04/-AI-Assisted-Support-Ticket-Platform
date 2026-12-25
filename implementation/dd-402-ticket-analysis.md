@@ -1,7 +1,9 @@
 # Ngày 2 – Phân tích ticket và nhận gợi ý
 
 Phạm vi: DD-402 và phần **analysis** của DD-502, kèm đường truyền kết quả RabbitMQ.
-Chưa phải toàn bộ DD-501/502: Worker tự nhận yêu cầu, draft và tracking trạng thái đang chạy còn ở các ngày sau.
+Đây là phạm vi ngày 2, chưa phải toàn bộ DD-501/502. Ngày 3 đã có Worker tự nhận yêu cầu analysis explicit
+và request tracking: xem [luồng tự động](day-3-analysis-workflow.md). Draft, reconciliation/recovery và tracking
+RUNNING thời gian thực vẫn chưa triển khai.
 
 ## Chức năng này giúp gì?
 

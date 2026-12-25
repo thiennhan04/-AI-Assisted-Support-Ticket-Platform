@@ -76,7 +76,9 @@ version cũ trả `412 TICKET_VERSION_CONFLICT` kèm current version.
 - `GET /v1/tickets/{id}/ai-analysis` đã có ở ngày 2: AGENT/ADMIN cùng tenant xem gợi ý mới nhất,
   stale tính theo contentVersion; không tự sửa field ticket. Chi tiết chạy local và phần chưa làm:
   [DD-402/ngày 2](../implementation/dd-402-ticket-analysis.md).
-- `POST /v1/tickets/{id}/ai-analysis/retry` → `202`.
+- `POST /v1/tickets/{id}/ai-analysis` → `202`: ngày 3 đã có, AGENT/ADMIN cùng tenant,
+  snapshot nội dung, cùng người/contentVersion dùng lại job. [Luồng tự động](../implementation/day-3-analysis-workflow.md).
+- `POST /v1/tickets/{id}/ai-analysis/retry`: còn trong design, chưa triển khai reset/retry terminal job.
 - `POST /v1/tickets/{id}/ai-drafts` → `202 { jobId, status }`.
 - `GET /v1/tickets/{id}/ai-drafts/{draftId}`.
 - `POST /v1/tickets/{id}/ai-drafts/{draftId}/approve` tạo comment thường từ nội dung có thể sửa.

@@ -112,6 +112,19 @@ CREATE TABLE ticket.ticket_attachment (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- Day 3 request tracking; runtime migration: ticket-service V006.
+CREATE TABLE ticket.ticket_analysis_request (
+  job_id uuid PRIMARY KEY,
+  tenant_id uuid NOT NULL,
+  ticket_id uuid NOT NULL REFERENCES ticket.ticket(id),
+  requested_by uuid NOT NULL,
+  input_content_version bigint NOT NULL CHECK (input_content_version >= 0),
+  requested_at timestamptz NOT NULL,
+  UNIQUE (tenant_id, ticket_id, requested_by, input_content_version)
+);
+CREATE INDEX ix_analysis_request_latest ON ticket.ticket_analysis_request
+  (tenant_id, ticket_id, input_content_version DESC, requested_at DESC);
+
 CREATE TABLE ticket.ticket_ai_analysis (
   job_id uuid PRIMARY KEY,
   tenant_id uuid NOT NULL,

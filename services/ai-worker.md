@@ -1,5 +1,10 @@
 # AI Worker - Thiết kế chi tiết
 
+> Triển khai ngày 3: chỉ nhận `ticket.analysis.requested.v1`, retry/DLQ và gọi DD-401/402.
+> Xem [luồng thực tế, cấu hình và test](../implementation/day-3-analysis-workflow.md).
+> Các mục ticket.created/draft/knowledge, Redis lease, reconciliation và failure notification dưới đây
+> vẫn là thiết kế đích, chưa mặc nhiên có trong source.
+
 ## 1. Trách nhiệm
 
 - Nhận các event của ticket và knowledge.

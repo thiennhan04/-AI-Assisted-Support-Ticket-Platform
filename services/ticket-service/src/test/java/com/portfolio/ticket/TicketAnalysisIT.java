@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -77,6 +78,219 @@ class TicketAnalysisIT {
     private Ticket ticket;
 
     // Basic business flow: receive a suggestion, read it, and leave accepted ticket fields alone.
+
+    @Test
+    @DisplayName("Concurrent requests for the same snapshot create only one job")
+    void concurrentRequestsCreateOnlyOneJob() throws Exception {
+        // Given
+        var caller = agentCaller();
+        var startTogether = new java.util.concurrent.CountDownLatch(1);
+        try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var firstCall =
+                    executor.submit(
+                            () -> {
+                                startTogether.await();
+                                return analysisService.requestAnalysis(caller, ticket.id());
+                            });
+            var secondCall =
+                    executor.submit(
+                            () -> {
+                                startTogether.await();
+                                return analysisService.requestAnalysis(caller, ticket.id());
+                            });
+
+            // When
+            startTogether.countDown();
+            var firstResponse = firstCall.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            var secondResponse = secondCall.get(10, java.util.concurrent.TimeUnit.SECONDS);
+
+            // Then
+            assertThat(firstResponse.jobId()).isEqualTo(secondResponse.jobId());
+            int eventCount =
+                    database.queryForObject(
+                            "SELECT count(*) FROM ticket.outbox_event WHERE subject_id = ?",
+                            Integer.class,
+                            ticket.id());
+            assertThat(eventCount).isEqualTo(1);
+        }
+    }
+
+    @Test
+    @DisplayName("An agent requests analysis and immediately sees a queued job")
+    void agentRequestsAnalysisAndSeesQueuedJob() throws Exception {
+        // Given
+        var agentAuthentication = authenticatedAs(tenantId, agentId, "AGENT");
+
+        // When
+        var response = mockMvc.perform(post(analysisUrl()).with(agentAuthentication));
+
+        // Then
+        response.andExpect(status().isAccepted())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.status").value("QUEUED"))
+                .andExpect(jsonPath("$.inputContentVersion").value(0));
+        mockMvc.perform(get(analysisUrl()).with(agentAuthentication))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("QUEUED"));
+    }
+
+    @Test
+    @DisplayName("Repeating a request for unchanged content reuses the same job and outbox event")
+    void repeatingRequestReusesJobAndOutboxEvent() {
+        // Given
+        var caller = agentCaller();
+        var firstRequest = analysisService.requestAnalysis(caller, ticket.id());
+
+        // When
+        var repeatedRequest = analysisService.requestAnalysis(caller, ticket.id());
+
+        // Then
+        assertThat(repeatedRequest.jobId()).isEqualTo(firstRequest.jobId());
+        int eventCount =
+                database.queryForObject(
+                        "SELECT count(*) FROM ticket.outbox_event WHERE subject_id = ?",
+                        Integer.class,
+                        ticket.id());
+        assertThat(eventCount).isEqualTo(1);
+        int auditCount =
+                database.queryForObject(
+                        "SELECT count(*) FROM ticket.ticket_audit WHERE ticket_id = ? AND action = 'AI_ANALYSIS_REQUESTED'",
+                        Integer.class,
+                        ticket.id());
+        assertThat(auditCount).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Queued event retains the original snapshot after ticket content changes")
+    void queuedEventKeepsOriginalContentSnapshot() throws Exception {
+        // Given
+        var queuedRequest = analysisService.requestAnalysis(agentCaller(), ticket.id());
+
+        // When
+        advanceTicketContentVersion();
+
+        // Then
+        String eventJson =
+                database.queryForObject(
+                        "SELECT payload::text FROM ticket.outbox_event WHERE id = ?",
+                        String.class,
+                        queuedRequest.jobId());
+        var event = objectMapper.readTree(eventJson);
+        assertThat(event.path("data").path("contentVersion").longValue()).isZero();
+        assertThat(event.path("data").path("subject").asText()).isEqualTo("Cannot sign in");
+        var analysisView = analysisService.get(agentCaller(), ticket.id());
+        assertThat(analysisView.stale()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Editing ticket content allows a new analysis job")
+    void changedContentCreatesNewAnalysisJob() {
+        // Given
+        var previousRequest = analysisService.requestAnalysis(agentCaller(), ticket.id());
+        advanceTicketContentVersion();
+
+        // When
+        var nextRequest = analysisService.requestAnalysis(agentCaller(), ticket.id());
+
+        // Then
+        assertThat(nextRequest.jobId()).isNotEqualTo(previousRequest.jobId());
+        assertThat(nextRequest.inputContentVersion()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("A customer cannot request AI analysis")
+    void customerCannotRequestAnalysis() throws Exception {
+        // Given
+        var customerAuthentication = authenticatedAs(tenantId, customerId, "CUSTOMER");
+
+        // When
+        var response = mockMvc.perform(post(analysisUrl()).with(customerAuthentication));
+
+        // Then
+        response.andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("An agent from another tenant cannot request analysis")
+    void anotherTenantCannotRequestAnalysis() throws Exception {
+        // Given
+        var otherTenantAuthentication = authenticatedAs(UUID.randomUUID(), agentId, "AGENT");
+
+        // When
+        var response = mockMvc.perform(post(analysisUrl()).with(otherTenantAuthentication));
+
+        // Then
+        response.andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("A received result replaces the queued view without creating another job")
+    void receivedResultCompletesQueuedRequest() {
+        // Given
+        var queuedRequest = analysisService.requestAnalysis(agentCaller(), ticket.id());
+        var completedResult =
+                new AiAnalysisCompletedV1(
+                        queuedRequest.jobId(),
+                        ticket.id(),
+                        0,
+                        "Cannot sign in",
+                        "ACCOUNT",
+                        "HIGH",
+                        "Login issue",
+                        "ticket-analysis/1.0.0",
+                        "fake-ticket-analysis-v1",
+                        Instant.now());
+
+        // When
+        analysisService.receiveCompleted(UUID.randomUUID(), tenantId, ticket.id(), completedResult);
+
+        // Then
+        var view = analysisService.get(agentCaller(), ticket.id());
+        assertThat(view.status()).isEqualTo("SUCCEEDED");
+        var repeatedRequest = analysisService.requestAnalysis(agentCaller(), ticket.id());
+        assertThat(repeatedRequest.jobId()).isEqualTo(queuedRequest.jobId());
+        assertThat(repeatedRequest.status()).isEqualTo("SUCCEEDED");
+    }
+
+    @Test
+    @DisplayName("Request, outbox and audit roll back together when audit insertion fails")
+    void failedAuditRollsBackAnalysisRequestAndOutbox() {
+        // Given
+        database.execute(
+                """
+                CREATE OR REPLACE FUNCTION ticket.reject_request_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    IF NEW.action = 'AI_ANALYSIS_REQUESTED' THEN RAISE EXCEPTION 'test rollback'; END IF;
+                    RETURN NEW;
+                END $$
+                """);
+        database.execute(
+                """
+                CREATE TRIGGER reject_request_audit BEFORE INSERT ON ticket.ticket_audit
+                FOR EACH ROW EXECUTE FUNCTION ticket.reject_request_audit()
+                """);
+        try {
+            // When
+            assertThatThrownBy(() -> analysisService.requestAnalysis(agentCaller(), ticket.id()))
+                    .isInstanceOf(RuntimeException.class);
+
+            // Then
+            int requestCount =
+                    database.queryForObject(
+                            "SELECT count(*) FROM ticket.ticket_analysis_request WHERE ticket_id = ?",
+                            Integer.class,
+                            ticket.id());
+            int eventCount =
+                    database.queryForObject(
+                            "SELECT count(*) FROM ticket.outbox_event WHERE subject_id = ?",
+                            Integer.class,
+                            ticket.id());
+            assertThat(requestCount).isZero();
+            assertThat(eventCount).isZero();
+        } finally {
+            database.execute("DROP TRIGGER reject_request_audit ON ticket.ticket_audit");
+        }
+    }
 
     @Test
     @DisplayName("An agent can read the analysis received for a ticket")

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TicketAnalysisRequestedV1 data",
+  "type": "object",
+  "required": ["jobId", "ticketId", "requestedBy", "subject", "description", "contentVersion"],
+  "properties": {
+    "jobId": {"type": "string", "format": "uuid"},
+    "ticketId": {"type": "string", "format": "uuid"},
+    "requestedBy": {"type": "string", "format": "uuid"},
+    "subject": {"type": "string", "minLength": 1, "maxLength": 300},
+    "description": {"type": "string", "minLength": 1, "maxLength": 20000},
+    "contentVersion": {"type": "integer", "minimum": 0}
+  }
+}

@@ -27,6 +27,7 @@
 | `ticket_comment` | Hội thoại append-only | không sửa; đính chính bằng entry mới |
 | `ticket_attachment` | Object metadata/status | lifecycle transition |
 | `ticket_ai_analysis` | Bản chiếu kết quả AI | upsert một lần theo job |
+| `ticket_analysis_request` | Theo dõi yêu cầu analysis trước khi có kết quả | unique tenant/ticket/requested_by/input_content_version, job_id dùng làm event identity |
 | `ticket_ai_draft` | Bản chiếu draft/phê duyệt | kết quả bất biến, chỉ sửa approval metadata |
 | `ticket_audit` | Audit trail append-only | chỉ insert |
 | `idempotency_record` | Chống command replay | dọn theo TTL |

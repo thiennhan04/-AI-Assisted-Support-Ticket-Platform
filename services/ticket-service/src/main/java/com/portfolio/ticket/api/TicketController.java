@@ -55,6 +55,18 @@ public class TicketController {
         this.analyses = analyses;
     }
 
+    @PostMapping("/{ticketId}/ai-analysis")
+    public ResponseEntity<TicketAnalysisService.RequestView> requestAnalysis(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable UUID ticketId) {
+        var request = analyses.requestAnalysis(principal, ticketId);
+        var location = URI.create("/v1/tickets/" + ticketId + "/ai-analysis");
+        return ResponseEntity.accepted()
+                .location(location)
+                .cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(request);
+    }
+
     @GetMapping("/{ticketId}/ai-analysis")
     public ResponseEntity<TicketAnalysisService.AnalysisView> analysis(
             @AuthenticationPrincipal AuthenticatedPrincipal principal,

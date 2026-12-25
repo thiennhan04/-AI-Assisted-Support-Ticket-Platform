@@ -14,10 +14,39 @@ tags:
   - name: Knowledge
 paths:
   /v1/tickets/{ticketId}/ai-analysis:
+    post:
+      tags: [AI Features]
+      operationId: requestTicketAnalysis
+      description: ADMIN or AGENT in the ticket tenant. Snapshots current content and queues analysis. Repeated calls by the same user for unchanged content reuse the same job, including terminal jobs. No request body or service token is required.
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '202':
+          description: Request accepted or existing request returned
+          headers:
+            Location: {schema: {type: string}, description: Latest analysis URL}
+            Cache-Control: {schema: {type: string}, description: no-store}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobId, status, inputContentVersion, requestedAt]
+                properties:
+                  jobId: {type: string, format: uuid}
+                  status: {type: string, enum: [QUEUED, SUCCEEDED, FAILED]}
+                  inputContentVersion: {type: integer, format: int64, minimum: 0}
+                  requestedAt: {type: string, format: date-time}
+        '400': {description: Ticket exceeds analysis input limits}
+        '401': {description: Authentication required}
+        '403': {description: Staff role required}
+        '404': {description: Ticket not found in tenant}
     get:
       tags: [AI Features]
       operationId: getLatestTicketAnalysis
-      description: ADMIN or AGENT in the ticket tenant only. Suggestions never change accepted ticket fields. Stale is computed against current ticket contentVersion. Until request tracking is added, NOT_REQUESTED means no result has been received, not proof that no job exists.
+      description: ADMIN or AGENT in the ticket tenant only. Suggestions never change accepted ticket fields. Stale is computed against current ticket contentVersion. QUEUED means the latest tracked request is awaiting a result, not a live RUNNING status. NOT_REQUESTED means neither a tracked request nor a result exists.
       parameters:
         - in: path
           name: ticketId
@@ -549,7 +578,7 @@ components:
       type: object
       properties:
         jobId: {type: string, format: uuid, nullable: true}
-        status: {type: string, enum: [NOT_REQUESTED, SUCCEEDED, FAILED]}
+        status: {type: string, enum: [NOT_REQUESTED, QUEUED, SUCCEEDED, FAILED]}
         inputContentVersion: {type: integer, format: int64, nullable: true}
         stale: {type: boolean}
         summary: {type: string, nullable: true}

@@ -24,6 +24,8 @@ Hạ tầng dùng chung: RabbitMQ, Redis, S3-compatible object storage, OpenTele
 
 ## 3. Thứ tự triển khai đề xuất
 
+Luồng analysis tự động đã có hướng dẫn riêng: [Ngày 3 – Ticket → Worker → AI → Ticket](implementation/day-3-analysis-workflow.md).
+
 1. Khởi động hạ tầng theo `ops/local-development.md`.
 2. Triển khai Identity Service và xác minh JWT ở local.
 3. Triển khai Ticket Service CRUD và status state machine.

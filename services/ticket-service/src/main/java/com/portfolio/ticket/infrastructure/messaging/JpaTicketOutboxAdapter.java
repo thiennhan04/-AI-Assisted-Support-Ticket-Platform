@@ -2,9 +2,11 @@ package com.portfolio.ticket.infrastructure.messaging;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.portfolio.contracts.EventEnvelope;
+import com.portfolio.contracts.TicketAnalysisRequestedV1;
 import com.portfolio.contracts.TicketCreatedV1;
 import com.portfolio.ticket.application.TicketEventOutbox;
 import com.portfolio.ticket.domain.Ticket;
+import com.portfolio.ticket.domain.TicketAnalysisRequest;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -58,6 +60,42 @@ class JpaTicketOutboxAdapter implements TicketEventOutbox {
                         ticket.id(),
                         objectMapper.valueToTree(envelope),
                         ticket.createdAt()));
+    }
+
+    @Override
+    public void appendAnalysisRequested(Ticket ticket, TicketAnalysisRequest request) {
+        var eventId = request.getJobId();
+        var data =
+                new TicketAnalysisRequestedV1(
+                        eventId,
+                        ticket.id(),
+                        request.getRequestedBy(),
+                        ticket.subject(),
+                        ticket.description(),
+                        ticket.contentVersion());
+        var envelope =
+                new EventEnvelope<>(
+                        eventId,
+                        TicketAnalysisRequestedV1.EVENT_TYPE,
+                        request.getRequestedAt(),
+                        PRODUCER,
+                        eventId.toString(),
+                        null,
+                        ticket.tenantId(),
+                        ticket.id(),
+                        1,
+                        data);
+        var payload = objectMapper.valueToTree(envelope);
+        var event =
+                new OutboxEventJpaEntity(
+                        eventId,
+                        TicketAnalysisRequestedV1.EVENT_TYPE,
+                        TicketAnalysisRequestedV1.EVENT_TYPE,
+                        ticket.tenantId(),
+                        ticket.id(),
+                        payload,
+                        request.getRequestedAt());
+        events.save(event);
     }
 
     List<PendingOutboxEvent> claimBatch(Instant now, Instant staleBefore, int batchSize) {
