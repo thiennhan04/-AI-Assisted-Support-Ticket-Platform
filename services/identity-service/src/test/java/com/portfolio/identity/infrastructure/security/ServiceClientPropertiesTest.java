@@ -11,6 +11,28 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 class ServiceClientPropertiesTest {
     @Test
+    @org.junit.jupiter.api.DisplayName(
+            "Processing credentials are disabled by default and require bcrypt plus a tenant allowlist when enabled")
+    void processingClientUsesTheSameFailClosedRules() {
+        var disabled =
+                new com.portfolio.identity.infrastructure.config.ProcessingClientProperties(
+                        false, "", null);
+        assertThat(disabled.tenantIds()).isEmpty();
+        var tenants = Set.of(UUID.randomUUID());
+        assertThatThrownBy(
+                        () ->
+                                new com.portfolio.identity.infrastructure.config
+                                        .ProcessingClientProperties(true, "plain", tenants))
+                .isInstanceOf(IllegalArgumentException.class);
+        String hash = new BCryptPasswordEncoder(4).encode("test-secret");
+        assertThatThrownBy(
+                        () ->
+                                new com.portfolio.identity.infrastructure.config
+                                        .ProcessingClientProperties(true, hash, Set.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void disabledClientNeedsNoCredentials() {
         var properties = new ServiceClientProperties(false, "", null);
         assertThat(properties.tenantIds()).isEmpty();

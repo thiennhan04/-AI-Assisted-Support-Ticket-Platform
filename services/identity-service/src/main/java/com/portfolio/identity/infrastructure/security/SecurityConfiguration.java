@@ -5,6 +5,7 @@ import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.portfolio.identity.infrastructure.config.JwtProperties;
+import com.portfolio.identity.infrastructure.config.ProcessingClientProperties;
 import com.portfolio.identity.infrastructure.config.ServiceClientProperties;
 import java.util.ArrayList;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -31,7 +32,7 @@ import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
-@EnableConfigurationProperties(ServiceClientProperties.class)
+@EnableConfigurationProperties({ServiceClientProperties.class, ProcessingClientProperties.class})
 public class SecurityConfiguration {
 
     @Bean
@@ -89,19 +90,33 @@ public class SecurityConfiguration {
     @Bean
     @Order(1)
     SecurityFilterChain serviceTokenSecurityFilterChain(
-            HttpSecurity http, ServiceClientProperties client, PasswordEncoder encoder)
+            HttpSecurity http,
+            ServiceClientProperties client,
+            ProcessingClientProperties processing,
+            PasswordEncoder encoder)
             throws Exception {
         http.securityMatcher("/internal/**");
         http.csrf(csrf -> csrf.disable());
         http.sessionManagement(
                 session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
-        if (client.enabled()) {
-            var worker =
-                    User.withUsername("ai-worker")
-                            .password(client.passwordHash())
-                            .authorities("SERVICE_TOKEN_ISSUE")
-                            .build();
-            var users = new InMemoryUserDetailsManager(worker);
+        if (client.enabled() || processing.enabled()) {
+            var users = new InMemoryUserDetailsManager();
+            if (client.enabled()) {
+                var worker =
+                        User.withUsername("ai-worker")
+                                .password(client.passwordHash())
+                                .authorities("SERVICE_TOKEN_ISSUE")
+                                .build();
+                users.createUser(worker);
+            }
+            if (processing.enabled()) {
+                var processingUser =
+                        User.withUsername("ai-processing-service")
+                                .password(processing.passwordHash())
+                                .authorities("SERVICE_TOKEN_ISSUE")
+                                .build();
+                users.createUser(processingUser);
+            }
             var authentication = new DaoAuthenticationProvider(users);
             authentication.setPasswordEncoder(encoder);
             http.authenticationProvider(authentication);

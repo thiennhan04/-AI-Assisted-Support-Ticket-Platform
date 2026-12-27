@@ -5,6 +5,7 @@ import com.portfolio.ai.api.dto.CreateAiJobRequest;
 import com.portfolio.ai.domain.AiJob;
 import com.portfolio.ai.domain.AiJobException;
 import com.portfolio.ai.domain.AiJobStatus;
+import com.portfolio.ai.domain.AiJobType;
 import com.portfolio.ai.infrastructure.persistence.AiJobSpringDataRepository;
 import java.sql.SQLException;
 import java.time.Clock;
@@ -42,6 +43,7 @@ public class AiJobService {
             throw new AiJobException(
                     "AI_JOB_FORBIDDEN", 403, "Request does not match signed delegation");
         }
+        requireDraftPermission(caller, request.jobType());
         var hash = hasher.hash(request);
         var candidate =
                 AiJob.create(
@@ -79,7 +81,15 @@ public class AiJobService {
         if (!job.getRequestedBy().equals(caller.requestedBy())) {
             throw notFound();
         }
+        requireDraftPermission(caller, job.getJobType());
         return job;
+    }
+
+    private void requireDraftPermission(ServicePrincipal caller, AiJobType type) {
+        if (type == AiJobType.DRAFT_REPLY && !caller.canRequestDraft()) {
+            throw new AiJobException(
+                    "AI_DRAFT_FORBIDDEN", 403, "Only support staff can request a draft");
+        }
     }
 
     // Low-level lifecycle for other pipelines. Ticket analysis must use AnalysisService.execute

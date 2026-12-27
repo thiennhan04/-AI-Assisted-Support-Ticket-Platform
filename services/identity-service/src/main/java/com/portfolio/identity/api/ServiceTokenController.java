@@ -22,16 +22,18 @@ public class ServiceTokenController {
 
     @PostMapping
     public ResponseEntity<ServiceTokenResponse> issue(
-            @Valid @RequestBody ServiceTokenRequest request) {
-        var issued = service.issue(request.tenantId(), request.requestedBy());
+            java.security.Principal client, @Valid @RequestBody ServiceTokenRequest request) {
+        var issued = service.issue(client.getName(), request.tenantId(), request.requestedBy());
         var response =
-                new ServiceTokenResponse(issued.value(), "Bearer", issued.expiresInSeconds());
+                new ServiceTokenResponse(
+                        issued.value(), "Bearer", issued.expiresInSeconds(), issued.roles());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(response);
     }
 
     public record ServiceTokenRequest(@NotNull UUID tenantId, @NotNull UUID requestedBy) {}
 
-    public record ServiceTokenResponse(String accessToken, String tokenType, long expiresIn) {
+    public record ServiceTokenResponse(
+            String accessToken, String tokenType, long expiresIn, java.util.List<String> roles) {
         @Override
         public String toString() {
             return "ServiceTokenResponse[accessToken=REDACTED, tokenType=Bearer, expiresIn="

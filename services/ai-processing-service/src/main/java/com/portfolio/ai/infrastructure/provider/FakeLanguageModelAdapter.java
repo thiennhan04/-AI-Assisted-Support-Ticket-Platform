@@ -22,6 +22,19 @@ public class FakeLanguageModelAdapter implements LanguageModelPort {
 
     @Override
     public String generate(GenerationRequest request) {
+        if (request.input().has("knowledge")) {
+            var source = request.input().path("knowledge").get(0);
+            var draft = mapper.createObjectNode();
+            String excerpt = source.path("excerpt").asText();
+            draft.put("reply", "Demo draft for agent review. Retrieved guidance: " + excerpt);
+            var citation = draft.putArray("citations").addObject();
+            citation.put("chunkId", source.path("chunkId").asText());
+            citation.put("documentId", source.path("documentId").asText());
+            citation.put("label", source.path("label").asText());
+            draft.put("needsHumanReview", true);
+            draft.putArray("riskFlags").add("UNCERTAIN");
+            return draft.toString();
+        }
         var subject = request.input().get("subject").asText();
         var description = request.input().get("description").asText();
         var text = (subject + " " + description).toLowerCase(Locale.ROOT);

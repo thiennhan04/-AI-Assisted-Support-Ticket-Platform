@@ -18,8 +18,10 @@
 - Internal endpoint từ chối user token và yêu cầu service identity đúng audience/scope.
 - DD-303 internal search xác minh service JWT riêng: subject ai-processing-service, audience knowledge-internal,
   scope knowledge:search; tenant/principal/roles phải được issuer ký trong tid/principal_id/roles.
-  Body chỉ được lặp lại đúng delegation, không tự chọn tenant hoặc nâng role. Identity hiện chưa phát hành
-  delegation token; issuer/workload credential được tích hợp khi nối service-to-service.
+  Body chỉ được lặp lại đúng delegation, không tự chọn tenant hoặc nâng role. DD-403 đã nối Identity cấp
+  token này cho HTTP Basic client ai-processing-service, với bcrypt credential/tenant allowlist riêng,
+  tắt mặc định. Identity đọc user/tenant active và roles từ DB, scope/audience không do request chọn.
+- DD-403 chỉ tạo/xem/chạy draft khi delegation có AGENT hoặc ADMIN; role trong job input không có quyền hạn.
 - DD-401 cấp delegation token riêng cho Worker gọi AI job: audience ai-internal, subject ai-worker,
   scope ai:jobs, tid/principal_id/roles, TTL 300 giây. Endpoint cấp token tắt mặc định, bật với bcrypt
   credential và tenant allowlist; kiểm tra user còn đủ điều kiện đăng nhập. Không cấp token Knowledge

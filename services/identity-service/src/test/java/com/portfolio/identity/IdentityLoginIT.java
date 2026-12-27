@@ -104,6 +104,13 @@ class IdentityLoginIT {
                         new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(4)
                                 .encode("WorkerTestSecret123!"));
         registry.add("identity.service-client.tenant-ids", ACME_ID::toString);
+        registry.add("identity.processing-client.enabled", () -> "true");
+        registry.add(
+                "identity.processing-client.password-hash",
+                () ->
+                        new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(4)
+                                .encode("ProcessingTestSecret123!"));
+        registry.add("identity.processing-client.tenant-ids", ACME_ID::toString);
     }
 
     @Autowired MockMvc mvc;
@@ -130,6 +137,87 @@ class IdentityLoginIT {
                 "INSERT INTO identity.user_role(tenant_id, user_id, role) VALUES (?, ?, 'AGENT')",
                 ACME_ID,
                 ACME_USER_ID);
+    }
+
+    @Test
+    @org.junit.jupiter.api.DisplayName(
+            "AI Processing credentials issue only Knowledge-scoped delegation with database roles")
+    void processingCredentialIssuesKnowledgeToken() throws Exception {
+        // Given: an active agent in an allowlisted tenant.
+        var request = objectMapper.createObjectNode();
+        request.put("tenantId", ACME_ID.toString());
+        request.put("requestedBy", ACME_USER_ID.toString());
+        // When
+        var response =
+                mvc.perform(
+                                post("/internal/v1/service-tokens")
+                                        .with(
+                                                httpBasic(
+                                                        "ai-processing-service",
+                                                        "ProcessingTestSecret123!"))
+                                        .contentType("application/json")
+                                        .content(request.toString()))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.roles[0]").value("AGENT"))
+                        .andReturn();
+        // Then: no ai:jobs authority, no selectable audience/scope/roles.
+        var body = objectMapper.readTree(response.getResponse().getContentAsString());
+        var token = com.nimbusds.jwt.SignedJWT.parse(body.path("accessToken").asText());
+        var jwks =
+                mvc.perform(get("/.well-known/jwks.json"))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        var key =
+                com.nimbusds.jose.jwk.JWKSet.parse(jwks)
+                        .getKeyByKeyId("integration-key")
+                        .toRSAKey()
+                        .toRSAPublicKey();
+        assertThat(token.verify(new com.nimbusds.jose.crypto.RSASSAVerifier(key))).isTrue();
+        var claims = token.getJWTClaimsSet();
+        assertThat(claims.getSubject()).isEqualTo("ai-processing-service");
+        assertThat(claims.getAudience()).containsExactly("knowledge-internal");
+        assertThat(claims.getStringClaim("scope")).isEqualTo("knowledge:search");
+        assertThat(claims.getStringClaim("tid")).isEqualTo(ACME_ID.toString());
+        assertThat(claims.getStringClaim("principal_id")).isEqualTo(ACME_USER_ID.toString());
+        assertThat(claims.getStringListClaim("roles")).containsExactly("AGENT");
+        assertThat(claims.getExpirationTime().toInstant())
+                .isEqualTo(claims.getIssueTime().toInstant().plusSeconds(300));
+    }
+
+    @Test
+    @org.junit.jupiter.api.DisplayName(
+            "AI Processing delegation rejects wrong credentials, unlisted tenants and disabled users")
+    void processingDelegationIsRestricted() throws Exception {
+        var request = objectMapper.createObjectNode();
+        request.put("tenantId", GLOBEX_ID.toString());
+        request.put("requestedBy", ACME_USER_ID.toString());
+        mvc.perform(
+                        post("/internal/v1/service-tokens")
+                                .with(
+                                        httpBasic(
+                                                "ai-processing-service",
+                                                "ProcessingTestSecret123!"))
+                                .contentType("application/json")
+                                .content(request.toString()))
+                .andExpect(status().isForbidden());
+        request.put("tenantId", ACME_ID.toString());
+        mvc.perform(
+                        post("/internal/v1/service-tokens")
+                                .with(httpBasic("ai-processing-service", "WorkerTestSecret123!"))
+                                .contentType("application/json")
+                                .content(request.toString()))
+                .andExpect(status().isUnauthorized());
+        jdbc.update("UPDATE identity.app_user SET status = 'DISABLED' WHERE id = ?", ACME_USER_ID);
+        mvc.perform(
+                        post("/internal/v1/service-tokens")
+                                .with(
+                                        httpBasic(
+                                                "ai-processing-service",
+                                                "ProcessingTestSecret123!"))
+                                .contentType("application/json")
+                                .content(request.toString()))
+                .andExpect(status().isForbidden());
     }
 
     @Test

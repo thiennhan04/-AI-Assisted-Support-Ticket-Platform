@@ -119,7 +119,7 @@ public class AiJob implements Persistable<UUID> {
         startedAt = now;
     }
 
-    public void startAnalysis(AnalysisPrompt prompt, String modelId, Instant now) {
+    public void startWithPrompt(AnalysisPrompt prompt, String modelId, Instant now) {
         start(now);
         promptTemplateId = prompt.getId();
         promptVersion = prompt.getVersion();

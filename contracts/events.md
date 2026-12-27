@@ -166,6 +166,7 @@ Ticket Service đánh dấu kết quả là stale khi `inputContentVersion` cũ 
     }
   ],
   "riskFlags": [],
+  "needsHumanReview": true,
   "promptVersion": "draft-reply/1.0.0",
   "model": "configured-model-alias",
   "generatedAt": "2026-08-24T10:16:00Z"
@@ -173,6 +174,11 @@ Ticket Service đánh dấu kết quả là stale khi `inputContentVersion` cũ 
 ```
 
 ### Failure event
+
+DD-403 ghi `ai.draft.completed.v1` hoặc `ai.draft.failed.v1` cùng transaction kết thúc job.
+Citation chỉ chứa chunk/document đã truy xuất và label/excerpt chuẩn từ Knowledge (excerpt tối đa 300 ký tự).
+`needsHumanReview` luôn true. Nếu không có nguồn phù hợp, citations rỗng và riskFlags có `NO_KNOWLEDGE`;
+lỗi Knowledge là FAILED, không giả làm không có tri thức. Worker draft consumer và Ticket draft projection chưa triển khai.
 
 Các field: `jobId`, `ticketId`, `errorCode`, `retryable`, `attemptCount`, `failedAt`. Không bao giờ chứa raw error body từ provider vì nó có thể chứa prompt hoặc nội dung người dùng.
 

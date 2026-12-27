@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AiDraftCompletedV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["jobId", "ticketId", "inputContentVersion", "reply", "citations", "needsHumanReview", "riskFlags", "promptVersion", "model", "generatedAt"],
+  "properties": {
+    "jobId": {"type": "string", "format": "uuid"},
+    "ticketId": {"type": "string", "format": "uuid"},
+    "inputContentVersion": {"type": "integer", "minimum": 0},
+    "reply": {"type": "string", "minLength": 1, "maxLength": 10000},
+    "needsHumanReview": {"const": true},
+    "citations": {
+      "type": "array", "maxItems": 8,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["chunkId", "documentId", "label", "excerpt"],
+        "properties": {
+          "chunkId": {"type": "string", "format": "uuid"},
+          "documentId": {"type": "string", "format": "uuid"},
+          "label": {"type": "string", "minLength": 1, "maxLength": 330},
+          "excerpt": {"type": "string", "minLength": 1, "maxLength": 300}
+        }
+      }
+    },
+    "riskFlags": {"type": "array", "uniqueItems": true, "maxItems": 3, "items": {"enum": ["NO_KNOWLEDGE", "SENSITIVE_DATA", "UNCERTAIN"]}},
+    "promptVersion": {"type": "string", "minLength": 1, "maxLength": 100},
+    "model": {"type": "string", "minLength": 1, "maxLength": 100},
+    "generatedAt": {"type": "string", "format": "date-time"}
+  },
+  "allOf": [{"if": {"properties": {"citations": {"maxItems": 0}}}, "then": {"properties": {"riskFlags": {"contains": {"const": "NO_KNOWLEDGE"}}}}}]
+}

@@ -8,6 +8,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record ServiceClientProperties(boolean enabled, String passwordHash, Set<UUID> tenantIds) {
     public ServiceClientProperties {
         tenantIds = tenantIds == null ? Set.of() : Set.copyOf(tenantIds);
+        validateCredentials(enabled, passwordHash, tenantIds);
+    }
+
+    static void validateCredentials(boolean enabled, String passwordHash, Set<UUID> tenantIds) {
         if (enabled
                 && (passwordHash == null
                         || !passwordHash.matches("\\$2[aby]\\$\\d{2}\\$[./A-Za-z0-9]{53}")

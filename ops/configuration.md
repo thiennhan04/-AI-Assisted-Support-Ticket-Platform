@@ -40,10 +40,17 @@
 | `AI_MAX_INPUT_TOKENS` | `12000` | giới hạn cứng |
 | `AI_MAX_OUTPUT_TOKENS` | `1500` | giới hạn cứng |
 | `AI_DAILY_TENANT_BUDGET_USD` | `5.00` ở local | giới hạn ngân sách |
-| `KNOWLEDGE_BASE_URL` | bắt buộc | internal URL của Knowledge Service |
+| `KNOWLEDGE_BASE_URL` | `http://localhost:8084` | DD-403: `ai.knowledge.url`, internal URL của Knowledge Service |
+| `IDENTITY_URL` | `http://localhost:8081` | DD-403: endpoint cấp service token |
+| `PROCESSING_CLIENT_SECRET` | secret | DD-403: HTTP Basic credential của AI Processing gọi Identity |
 | `AI_STORE_RAW_DAYS` | `30` | thời gian lưu |
 
 ## 4. Biến của Knowledge
+
+DD-403 cần cấu hình riêng tại Identity: `PROCESSING_CLIENT_ENABLED=false` mặc định,
+`PROCESSING_CLIENT_PASSWORD_HASH` (bcrypt) và `PROCESSING_CLIENT_TENANT_IDS` (allowlist UUID).
+Khi bật phải có đủ hash/allowlist hợp lệ. Không dùng lại credential Worker.
+Các biến provider/budget/feature flag khác trong bảng là mục tiêu thiết kế; chưa phải tất cả đã nối runtime.
 
 | Biến | Mặc định | Mục đích |
 |---|---:|---|

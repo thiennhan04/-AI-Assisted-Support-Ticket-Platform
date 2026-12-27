@@ -44,21 +44,37 @@ public class JwtAccessTokenIssuer implements AccessTokenIssuer {
 
     @Override
     public IssuedAccessToken issueService(UserAccount user, java.time.Instant issuedAt) {
+        return serviceToken(user, issuedAt, "ai-worker", "ai-internal", "ai:jobs");
+    }
+
+    @Override
+    public IssuedAccessToken issueKnowledge(UserAccount user, java.time.Instant issuedAt) {
+        return serviceToken(
+                user, issuedAt, "ai-processing-service", "knowledge-internal", "knowledge:search");
+    }
+
+    private IssuedAccessToken serviceToken(
+            UserAccount user,
+            java.time.Instant issuedAt,
+            String subject,
+            String audience,
+            String scope) {
         var header = JwsHeader.with(SignatureAlgorithm.RS256).keyId(properties.keyId()).build();
         var claims =
                 JwtClaimsSet.builder()
                         .issuer(properties.issuer())
-                        .audience(java.util.List.of("ai-internal"))
-                        .subject("ai-worker")
+                        .audience(java.util.List.of(audience))
+                        .subject(subject)
                         .id(UUID.randomUUID().toString())
                         .issuedAt(issuedAt)
                         .expiresAt(issuedAt.plusSeconds(300))
-                        .claim("scope", "ai:jobs")
+                        .claim("scope", scope)
                         .claim("tid", user.tenantId().toString())
                         .claim("principal_id", user.id().toString())
                         .claim("roles", user.roles().stream().map(Role::name).sorted().toList())
                         .build();
         var token = encoder.encode(JwtEncoderParameters.from(header, claims));
-        return new IssuedAccessToken(token.getTokenValue(), 300);
+        var roles = user.roles().stream().map(Role::name).sorted().toList();
+        return new IssuedAccessToken(token.getTokenValue(), 300, roles);
     }
 }

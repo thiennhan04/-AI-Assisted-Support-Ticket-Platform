@@ -13,6 +13,7 @@ public record AiJobFailedV1(
         int attemptCount,
         Instant failedAt) {
     public static final String ANALYSIS_EVENT_TYPE = "ai.analysis.failed.v1";
+    public static final String DRAFT_EVENT_TYPE = "ai.draft.failed.v1";
 
     public AiJobFailedV1 {
         Objects.requireNonNull(jobId);

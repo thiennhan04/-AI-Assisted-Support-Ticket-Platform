@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: AI Job Internal API
   version: 1.0.0
-  description: Service-only job lifecycle and DD-402 ticket analysis execution. Fake model by default.
+  description: Service-only job lifecycle, DD-402 ticket analysis and DD-403 grounded draft execution. Fake model by default.
 servers:
   - url: http://localhost:8083
 security:
@@ -13,7 +13,7 @@ paths:
       - url: http://localhost:8081
     post:
       operationId: issueWorkerServiceToken
-      description: Disabled by default. An allowlisted Worker credential may delegate an active user in an explicitly configured tenant. Use TLS outside localhost.
+      description: Both clients are disabled by default and have separate bcrypt credentials and tenant allowlists. ai-worker receives only ai-internal/ai:jobs; ai-processing-service receives only knowledge-internal/knowledge:search. Roles are read from Identity, not the request. Use TLS outside localhost.
       security:
         - workerBasic: []
       requestBody:
@@ -29,7 +29,7 @@ paths:
                 requestedBy: {type: string, format: uuid}
       responses:
         '200':
-          description: RS256 token, subject ai-worker, audience ai-internal, scope ai:jobs, signed tid/principal_id/roles; no refresh token
+          description: RS256 token bound to the authenticated client, signed tid/principal_id/roles, 300 second lifetime; no refresh token
           headers:
             Cache-Control: {schema: {type: string, example: no-store}}
           content:
@@ -41,13 +41,14 @@ paths:
                   accessToken: {type: string}
                   tokenType: {type: string, enum: [Bearer]}
                   expiresIn: {type: integer, example: 300}
+                  roles: {type: array, items: {type: string, enum: [ADMIN, AGENT, CUSTOMER]}}
         '400': {description: Invalid request}
         '401': {description: Invalid or missing Worker credential}
         '403': {description: Disabled endpoint or delegation not permitted}
   /internal/v1/ai-jobs:
     post:
       operationId: createOrReplayAiJob
-      description: Tenant and requestedBy must match signed delegation. Same ID with changed operation/input/user returns 409. Equivalent logical input with a different ID returns the existing canonical job ID. Correlation ID is not part of identity; the original value is retained.
+      description: Tenant and requestedBy must match signed delegation. DRAFT_REPLY requires signed AGENT or ADMIN roles; roles inside input do not grant permissions. Same ID with changed operation/input/user returns 409. Equivalent logical input with a different ID returns the existing canonical job ID. Correlation ID is not part of identity; the original value is retained.
       requestBody:
         required: true
         content:
@@ -79,7 +80,7 @@ paths:
   /internal/v1/ai-jobs/{id}:
     get:
       operationId: reconcileAiJob
-      description: Reconciliation only. Requires the same signed tenant and delegated user. Not intended for ordinary event-flow polling.
+      description: Reconciliation only. Requires the same signed tenant and delegated user; draft jobs additionally require AGENT or ADMIN. Not intended for ordinary event-flow polling.
       parameters:
         - in: path
           name: id
@@ -100,8 +101,8 @@ paths:
         '503': {description: Persistence unavailable}
   /internal/v1/ai-jobs/{id}/execute:
     post:
-      operationId: executeTicketAnalysis
-      description: Claims a QUEUED ANALYZE_TICKET job once, pins the active prompt/model and validates output with at most one repair. Requires the original signed tenant and delegated user. No request body or client-supplied output. Terminal jobs replay without model calls; RUNNING returns 202 without taking over execution. Completion and result outbox are atomic.
+      operationId: executeAiJob
+      description: Claims a QUEUED ANALYZE_TICKET or DRAFT_REPLY job once, pins the active prompt/model and validates output with at most one repair. Drafts retrieve ACL-filtered Knowledge, validate citation chunk/document pairs, and always need human review. No evidence produces a NO_KNOWLEDGE warning without calling the model; dependency outages fail safely, not as empty evidence. Requires the original signed tenant and delegated user. No request body or client-supplied output. Terminal jobs replay without model calls; RUNNING returns 202 without taking over execution. Completion and result outbox are atomic.
       parameters:
         - in: path
           name: id
@@ -146,7 +147,7 @@ components:
           type: object
           minProperties: 1
           additionalProperties: true
-          description: At most 64 KiB after serialization. ANALYZE_TICKET execution requires subject (1-300 characters), description (1-20000 characters) and contentVersion (nonnegative int64); other input fields are not sent to the model. DRAFT_REPLY execution is not implemented yet.
+          description: At most 64 KiB after serialization. Both operations require subject (1-300 characters), description (1-20000 characters) and contentVersion (nonnegative int64). DRAFT_REPLY additionally accepts locale (en or vi, default en), tone (PROFESSIONAL or FRIENDLY, default PROFESSIONAL), and latestComments (up to 10 objects, ordered oldest to newest, with authorType CUSTOMER/AGENT/ADMIN and body of 1-2000 characters). Other input fields, including roles and knowledge, are not sent to the model.
         requestedBy: {type: string, format: uuid}
         correlationId: {type: string, pattern: '^[A-Za-z0-9._:-]{1,128}$'}
     AiJobResponse:

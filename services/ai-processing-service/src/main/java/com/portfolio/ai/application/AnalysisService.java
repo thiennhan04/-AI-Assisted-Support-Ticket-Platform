@@ -145,7 +145,7 @@ public class AnalysisService {
             throw new AiJobException("AI_PROMPT_UNAVAILABLE", 503, "No active analysis prompt");
         }
         var prompt = activePrompt.get();
-        job.startAnalysis(prompt, model.modelId(), clock.instant());
+        job.startWithPrompt(prompt, model.modelId(), clock.instant());
         jobs.saveAndFlush(job);
         return new Claim(job, true);
     }

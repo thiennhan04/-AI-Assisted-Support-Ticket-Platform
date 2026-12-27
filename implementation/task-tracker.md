@@ -1,8 +1,8 @@
 # Theo dõi task triển khai
 
-Cập nhật lần cuối: 2026-12-25
+Cập nhật lần cuối: 2026-12-27
 
-Milestone hiện tại: **Ngày 3 – Tự động hóa yêu cầu phân tích ticket**
+Milestone hiện tại: **DD-403 – Bản nháp dựa trên tri thức**
 
 Đổi tên ngày 2026-12-25: module `ai-processing-service`, main class `AiProcessingApplication`,
 Worker dùng `AI_PROCESSING_URL`/`worker.processing-url`. Port, DB, API, queue và migration cũ giữ nguyên.
@@ -24,7 +24,7 @@ gửi lại chỉ một model call, sửa nội dung tạo job mới và stale, 
 của TicketOutboxPublisher khi bật thật và bổ sung unit test hồi quy. Không thay đổi DB local.
 Không đánh dấu toàn bộ DD-501/502 hoàn tất: draft, knowledge, reconciliation và recovery còn thiếu.
 
-Hoàn thành đã commit/push: **15/24 task (63%)**
+Hoàn thành đã commit/push: **16/24 task (67%)**
 
 File này theo dõi trạng thái bàn giao. Xem `backlog.md` để biết yêu cầu và acceptance criteria gốc; không thay thế các yêu cầu đó bằng bản tóm tắt này.
 
@@ -36,6 +36,28 @@ File này theo dõi trạng thái bàn giao. Xem `backlog.md` để biết yêu 
 - `[!]` Bị chặn hoặc cần quyết định.
 
 ## Task hiện tại
+
+### DD-403 – Bản nháp dựa trên tri thức
+
+Trạng thái: `[x]` Đã triển khai và kiểm thử ngày 2026-12-25; bàn giao commit/push theo yêu cầu ngày 2026-12-27.
+
+- Execute DRAFT_REPLY dùng cơ chế job/prompt snapshot/outbox hiện có.
+- Knowledge HTTP kèm service identity riêng, tenant và người dùng; roles lấy từ Identity.
+- Kiểm tra citation theo chunk/document đã truy xuất; luôn cần người duyệt.
+- Tạo/xem/chạy draft chỉ cho AGENT/ADMIN trong signed delegation; input không được cấp quyền.
+- Không có nguồn phù hợp: NO_KNOWLEDGE và không gọi model; lỗi dependency không giả làm không có nguồn.
+- Migration AI V003 thêm prompt độc lập, không sửa migration hoặc prompt đã phát hành.
+- Chưa bao gồm API draft public, Worker draft consumer, Ticket draft projection/phê duyệt (DD-501/502/503).
+- Hướng dẫn cấu hình, Postman và thứ tự đọc: [DD-403](dd-403-grounded-draft.md).
+- Kiểm chứng offline trên bản sao source tách khỏi output IDE: root clean verify PASS;
+  sau bổ sung chuyển tiếp trace context, verify lại AI Processing PASS. Tổng báo cáo cuối cùng: **297 test**,
+  0 lỗi/failure/skipped (Identity 11 unit + 20 IT; Ticket 14 + 44; AI Processing 51 + 55;
+  Knowledge 60 + 29; Worker 4 + 9). 19 IT mới kiểm tra draft, 7 test HTTP Knowledge và 6 test schema.
+- Đã đối chiếu hash 321 file Java/SQL/YAML/build giữa source và bản kiểm thử, không khác biệt;
+  root spotless:check và git diff --check PASS. Không ghi DB local hoặc gọi model thật.
+- Các lượt verify trực tiếp trong workspace trước đó bị output IDE/bytecode cũ và thay đổi source trong lúc build;
+  không dùng những lượt đó làm bằng chứng PASS. Log kiểm chứng tách riêng ở `.local/dd403-isolated-verify.log`
+  và `.local/dd403-trace-verify.log`. Chưa chạy smoke nối ba process Identity/Knowledge/AI Processing thật.
 
 ### Ngày 2 – DD-402 và phần analysis của DD-502
 
@@ -203,10 +225,10 @@ Tiến độ: **4/4**
 |---|---|---|---|
 | [x] | DD-401 Vòng đời AI job | Job idempotent, input hash, state machine và service credential | `65799ea` |
 | [x] | DD-402 Phân tích ticket | Ngày 2 đã verify: prompt snapshot, fake model, schema/repair và result outbox | Bàn giao 2026-12-06 |
-| [ ] | DD-403 Bản nháp dựa trên tri thức | Knowledge retrieval và citation đã xác minh | - |
+| [x] | DD-403 Bản nháp dựa trên tri thức | Pipeline internal, retrieval/ACL/citation; 297 test PASS | Bàn giao 2026-12-27 |
 | [ ] | DD-404 Khả năng phục hồi/chi phí provider | Timeout, retry, circuit breaker và budget | - |
 
-Tiến độ: **1/4**
+Tiến độ: **3/4**
 
 ## Epic 5 - Worker và projection
 

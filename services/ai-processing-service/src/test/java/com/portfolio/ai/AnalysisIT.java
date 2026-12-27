@@ -611,7 +611,8 @@ class AnalysisIT {
                         (id, tenant_id, job_type, name, semantic_version, system_template, user_template,
                          output_schema, checksum, status)
                     SELECT :id, :tenant, job_type, name, '2.0.0', system_template, user_template,
-                        output_schema, checksum, 'ACTIVE' FROM ai.prompt_template WHERE tenant_id IS NULL
+                        output_schema, checksum, 'ACTIVE' FROM ai.prompt_template
+                        WHERE tenant_id IS NULL AND job_type = 'ANALYZE_TICKET'
                     """);
                     insertPrompt.setParameter("id", promptId);
                     insertPrompt.setParameter("tenant", caller.tenantId());

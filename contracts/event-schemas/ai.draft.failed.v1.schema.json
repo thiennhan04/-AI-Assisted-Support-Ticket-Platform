@@ -1,0 +1,5 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AiDraftFailedV1",
+  "$ref": "ai.analysis.failed.v1.schema.json"
+}

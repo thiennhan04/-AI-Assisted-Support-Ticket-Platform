@@ -12,6 +12,10 @@ spring:
     open-in-view: false
 
 identity:
+  processing-client:
+    enabled: ${PROCESSING_CLIENT_ENABLED:false}
+    password-hash: ${PROCESSING_CLIENT_PASSWORD_HASH:}
+    tenant-ids: ${PROCESSING_CLIENT_TENANT_IDS:}
   service-client:
     enabled: ${SERVICE_CLIENT_ENABLED:false}
     password-hash: ${WORKER_CLIENT_PASSWORD_HASH:}

@@ -74,6 +74,7 @@ Luồng analysis tự động đã có hướng dẫn riêng: [Ngày 3 – Ticke
 - `implementation/backlog.md`: epic triển khai và acceptance criteria.
 - `implementation/task-tracker.md`: trạng thái bàn giao, commit và checklist task tiếp theo.
 - `implementation/dd-402-ticket-analysis.md`: ngày 2, thứ tự đọc luồng phân tích AI và URL/body Postman để thử.
+- `implementation/dd-403-grounded-draft.md`: bản nháp dựa trên tài liệu, cấu hình client Knowledge và URL/body Postman.
 - `implementation/coding-conventions.md`: cấu trúc package và quy tắc code.
 
 ## 6. Giả định rõ ràng

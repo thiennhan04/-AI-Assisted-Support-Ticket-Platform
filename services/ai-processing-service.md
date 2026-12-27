@@ -111,6 +111,13 @@ Schema đầu ra:
 
 Backend luôn ép `needsHumanReview` thành true, bất kể output của model.
 
+DD-403 đã bổ sung pipeline internal trong `DraftReplyService`, dispatch qua endpoint execute hiện có.
+Lấy tối đa 8 đoạn trích có score >= 0.2 từ Knowledge bằng client identity riêng; xác minh chính xác cặp
+chunk/document và tạo label/excerpt từ metadata server. Thiếu nguồn trả NO_KNOWLEDGE không gọi model;
+lỗi dependency trả FAILED an toàn. Luôn cần người duyệt, không tự gửi reply.
+Hướng dẫn đọc source, cấu hình và Postman: [DD-403](../implementation/dd-403-grounded-draft.md).
+Chưa có Worker draft consumer hoặc Ticket draft projection/approval; không đồng nghĩa luồng public đã nối end-to-end.
+
 ## 5. Quản lý prompt
 
 Prompt template là bất biến sau khi được kích hoạt. Các trường gồm: name, semantic version, job type, system template, user template, output schema, status và checksum.
