@@ -20,6 +20,11 @@ spring:
       ddl-auto: validate
   data:
     redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: 2s
+      timeout: 2s
       repositories:
         enabled: false
 
@@ -32,7 +37,24 @@ ai:
     url: ${KNOWLEDGE_BASE_URL:http://localhost:8084}
     client-secret: ${PROCESSING_CLIENT_SECRET:}
   model:
-    provider: fake
+    provider: ${AI_PROVIDER:fake}
+    model-id: ${AI_MODEL_ID:configured-model}
+    url: ${AI_MODEL_URL:http://localhost:8090/generate}
+    api-key: ${AI_API_KEY:}
+    request-timeout: ${AI_REQUEST_TIMEOUT:5s}
+    max-retries: ${AI_MAX_RETRIES:1}
+    retry-delay: ${AI_RETRY_DELAY:100ms}
+    failure-threshold: ${AI_CIRCUIT_FAILURE_THRESHOLD:3}
+    circuit-open-duration: ${AI_CIRCUIT_OPEN_DURATION:30s}
+    max-concurrent-calls: ${AI_MAX_CONCURRENT_CALLS:4}
+    max-input-tokens: ${AI_MAX_INPUT_TOKENS:12000}
+    max-output-tokens: ${AI_MAX_OUTPUT_TOKENS:1500}
+    idempotency-supported: ${AI_MODEL_IDEMPOTENCY_SUPPORTED:false}
+    budget-enabled: ${AI_BUDGET_ENABLED:true}
+    daily-budget-usd: ${AI_DAILY_TENANT_BUDGET_USD:5.00}
+    input-usd-per-million: ${AI_INPUT_USD_PER_MILLION:0}
+    output-usd-per-million: ${AI_OUTPUT_USD_PER_MILLION:0}
+    cached-input-usd-per-million: ${AI_CACHED_INPUT_USD_PER_MILLION:0}
   results:
     enabled: ${AI_RESULTS_ENABLED:false}
 

@@ -38,7 +38,7 @@
 
 Ngày 2 bổ sung Flyway AI V002 và Ticket V005. `ai.prompt_template` có ACTIVE theo tenant hoặc mặc định;
 prompt đã publish không được sửa nội dung/xóa. `ai.ai_job` pin prompt version/checksum/model và full template/schema,
-ghi model_call_count (0–2) cùng model_latency_ms. Token/cost chi tiết vẫn thuộc DD-404.
+ghi model_call_count (0–2) cùng model_latency_ms. DD-404 bổ sung token/cost chi tiết bên dưới.
 `ai.outbox_event` giữ result chờ gửi với lease_token/lease_until, attempt_count và publisher confirmation.
 
 `ticket.ticket_ai_analysis` dùng job_id làm khóa duy nhất (không thêm ID trung gian), giữ input_content_version,
@@ -57,6 +57,22 @@ nhất quán. Claim/complete khóa dòng theo tenant.
 `ai_job.input_payload` có thể chứa nội dung ticket và là dữ liệu nhạy cảm. Áp dụng retention 30 ngày
 hoặc che dữ liệu sau khi kết thúc, nhưng giữ hash/metric. `prompt_template` là dữ liệu audit cấu hình,
 không được hard-delete sau khi dùng. `model_usage` không chứa raw prompt/output.
+
+### DD-404: usage và ngân sách AI
+
+DD-404 (AI migration V004): `ai.model_usage` là sổ ghi **mỗi lần thử gọi provider**,
+gồm tenant/job, request_id (job:initial hoặc job:repair), attempt_number, provider/model,
+token vào/ra/cache, thời gian, trạng thái và tiền giữ chỗ/tính phí theo micro-USD (1 USD = 1.000.000 micro-USD).
+Không lưu prompt, output, API key hoặc lỗi gốc của provider trong bảng này.
+`ai.daily_model_budget` cộng tiền đã tiêu và đang giữ chỗ theo tenant/ngày UTC. PostgreSQL cập nhật
+có điều kiện trong transaction ngắn để hai job không tiêu quá hạn mức; Redis chỉ phản chiếu có version.
+Timeout/kết quả không xác định giữ mức phí tối đa đã đặt chỗ, không giả định provider chưa tính tiền.
+Record RESERVED bỏ dở khi process chết **không tự hoàn tiền**. Cần đối soát provider trước khi xử lý vận hành;
+khôi phục job RUNNING thuộc DD-501, không coi task này đã giải quyết recovery.
+`ai_job.provider_attempt_count` khác `model_call_count`: retry kết nối tăng physical attempt,
+không tăng số lượt schema (tối đa initial + một repair). Token/cost tổng hợp từ ledger lúc job kết thúc.
+`usage_estimated=true` nếu dùng fake hoặc có kết quả chưa biết; `estimated_cost_usd` không phải hóa đơn thật.
+`model_latency_ms` chỉ cộng thời gian các provider attempt, không cộng retrieval Knowledge.
 
 ## 5. Knowledge database
 

@@ -156,7 +156,8 @@ Mỗi job lưu prompt ID/version/checksum và cấu hình model. Không bao gi�
 Các implementation:
 
 - `FakeLanguageModelAdapter` cho môi trường phát triển/test có kết quả xác định.
-- `SpringAiLanguageModelAdapter` cho nhà cung cấp thật.
+- `HttpLanguageModelAdapter` gọi gateway theo hợp đồng DD-404; không phải vendor-native API.
+- `SpringAiLanguageModelAdapter` là hướng mở rộng thiết kế, chưa triển khai.
 - Có thể bổ sung adapter cho local model.
 
 ## 9. Chi phí và giới hạn
@@ -164,7 +165,13 @@ Các implementation:
 - Từ chối input vượt quá ước tính ký tự/token đã cấu hình.
 - Giới hạn context được truy xuất và output token theo từng job type.
 - Ghi nhận provider/model, input/output token, cached token, độ trễ và chi phí ước tính.
-- Áp dụng ngân sách hằng ngày theo tenant trong Redis và đối soát với DB. Khi hết ngân sách, trả trạng thái kết thúc `REJECTED/BUDGET_EXCEEDED` mà không gọi nhà cung cấp.
+- DD-404 dùng Redis mirror và ledger PostgreSQL theo tenant/ngày UTC. Khi hết ngân sách,
+  job kết thúc `FAILED` với `errorCode=BUDGET_EXCEEDED`, không gọi provider. Giữ state machine DD-401,
+  không thêm trạng thái REJECTED làm thay đổi contract Worker.
+- Giữ chỗ tiền tối đa trước mỗi attempt, chốt usage sau khi gọi; timeout giữ phí bảo thủ, không hoàn tiền mù.
+- Timeout/retry/circuit và giới hạn thread dùng chung cho analysis/draft qua `ModelCallService`.
+- Retry transport tách khỏi một schema repair. Mặc định không retry request có thể đã gửi nếu gateway chưa bảo đảm idempotency.
+- Hướng dẫn cấu hình, giới hạn thực tế và thứ tự đọc: [DD-404](../implementation/dd-404-model-protection.md).
 
 ## 10. Kiểm thử
 

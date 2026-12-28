@@ -224,8 +224,8 @@ class TicketAnalysisResultTest {
                         "system", "user", outputSchema, ticketInput, false);
 
         // When: send exactly the same request twice.
-        var firstOutput = fakeModel.generate(modelRequest);
-        var secondOutput = fakeModel.generate(modelRequest);
+        var firstOutput = fakeModel.generate(modelRequest).output();
+        var secondOutput = fakeModel.generate(modelRequest).output();
         var analysisResult = TicketAnalysisResult.parse(firstOutput, objectMapper);
 
         // Then: the fake result is repeatable and follows the expected schema.

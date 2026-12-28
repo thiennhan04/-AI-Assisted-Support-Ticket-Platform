@@ -10,6 +10,7 @@ import jakarta.persistence.PostLoad;
 import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
@@ -80,6 +81,12 @@ public class AiJob implements Persistable<UUID> {
 
     private int modelCallCount;
     private long modelLatencyMs;
+    private int providerAttemptCount;
+    private long inputTokens;
+    private long outputTokens;
+    private long cachedInputTokens;
+    private BigDecimal estimatedCostUsd = BigDecimal.ZERO;
+    private boolean usageEstimated;
 
     @Transient private boolean newJob = true;
 
@@ -140,6 +147,55 @@ public class AiJob implements Persistable<UUID> {
 
     public String getPromptVersion() {
         return promptVersion;
+    }
+
+    public void recordProviderUsage(
+            int attempts,
+            long input,
+            long output,
+            long cached,
+            BigDecimal cost,
+            boolean estimated) {
+        if (status != AiJobStatus.RUNNING
+                || attempts < 0
+                || input < 0
+                || output < 0
+                || cached < 0
+                || cached > input
+                || cost == null
+                || cost.signum() < 0) {
+            throw invalidTransition();
+        }
+        providerAttemptCount = attempts;
+        inputTokens = input;
+        outputTokens = output;
+        cachedInputTokens = cached;
+        estimatedCostUsd = cost;
+        usageEstimated = estimated;
+    }
+
+    public int getProviderAttemptCount() {
+        return providerAttemptCount;
+    }
+
+    public long getInputTokens() {
+        return inputTokens;
+    }
+
+    public long getOutputTokens() {
+        return outputTokens;
+    }
+
+    public long getCachedInputTokens() {
+        return cachedInputTokens;
+    }
+
+    public BigDecimal getEstimatedCostUsd() {
+        return estimatedCostUsd;
+    }
+
+    public boolean isUsageEstimated() {
+        return usageEstimated;
     }
 
     public String getPromptChecksum() {

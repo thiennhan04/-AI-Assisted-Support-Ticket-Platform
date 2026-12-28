@@ -41,10 +41,14 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-@SpringBootTest
+@SpringBootTest(properties = {"ai.model.budget-enabled=false", "ai.model.failure-threshold=100"})
 @AutoConfigureMockMvc
 @Testcontainers
 class DraftReplyIT {
+    private LanguageModelPort.GenerationResult modelResult(String output) {
+        return new LanguageModelPort.GenerationResult(output, 1, 1, 0, true);
+    }
+
     private static final String INPUT =
             """
             {"subject":"Cannot sign in", "description":"Password reset fails", "contentVersion":2,
@@ -175,7 +179,7 @@ class DraftReplyIT {
     void rejectsFabricatedChunk() throws Exception {
         // Given
         String fabricated = VALID_OUTPUT.replace(CHUNK_ID.toString(), UUID.randomUUID().toString());
-        when(model.generate(any())).thenReturn(fabricated);
+        when(model.generate(any())).thenReturn(modelResult(fabricated));
         var queued = createJob(INPUT);
         // When
         var completed = drafts.execute(caller, queued.getId());
@@ -193,7 +197,7 @@ class DraftReplyIT {
         // Given
         String wrongDocument =
                 VALID_OUTPUT.replace(DOCUMENT_ID.toString(), UUID.randomUUID().toString());
-        when(model.generate(any())).thenReturn(wrongDocument);
+        when(model.generate(any())).thenReturn(modelResult(wrongDocument));
         var queued = createJob(INPUT);
         // When
         var completed = drafts.execute(caller, queued.getId());
@@ -206,7 +210,7 @@ class DraftReplyIT {
     @DisplayName("One repair can replace an invalid citation with a verified citation")
     void repairsInvalidOutputOnce() throws Exception {
         // Given
-        when(model.generate(any())).thenReturn("not JSON", VALID_OUTPUT);
+        when(model.generate(any())).thenReturn(modelResult("not JSON"), modelResult(VALID_OUTPUT));
         var queued = createJob(INPUT);
         // When
         var completed = drafts.execute(caller, queued.getId());
@@ -238,7 +242,7 @@ class DraftReplyIT {
         var citations = (com.fasterxml.jackson.databind.node.ArrayNode) output.path("citations");
         var duplicate = citations.get(0).deepCopy();
         citations.add(duplicate);
-        when(model.generate(any())).thenReturn(output.toString());
+        when(model.generate(any())).thenReturn(modelResult(output.toString()));
         var queued = createJob(INPUT);
         // When
         var completed = drafts.execute(caller, queued.getId());
@@ -423,7 +427,7 @@ class DraftReplyIT {
                                             TransactionSynchronizationManager
                                                     .isActualTransactionActive())
                                     .isFalse();
-                            return VALID_OUTPUT;
+                            return modelResult(VALID_OUTPUT);
                         });
         var queued = createJob(INPUT);
         // When
@@ -445,7 +449,7 @@ class DraftReplyIT {
                             entered.countDown();
                             if (!release.await(10, TimeUnit.SECONDS))
                                 throw new IllegalStateException("Test timeout");
-                            return VALID_OUTPUT;
+                            return modelResult(VALID_OUTPUT);
                         });
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var first = executor.submit(() -> drafts.execute(caller, queued.getId()));
@@ -481,6 +485,12 @@ class DraftReplyIT {
             assertThat(stored.getStatus()).isEqualTo(AiJobStatus.RUNNING);
             assertThat(stored.getOutputPayload()).isNull();
             assertThat(events.count()).isZero();
+            Integer durableUsageRecords =
+                    jdbc.queryForObject(
+                            "SELECT count(*) FROM ai.model_usage WHERE ai_job_id = ? AND status = 'SUCCEEDED'",
+                            Integer.class,
+                            queued.getId());
+            assertThat(durableUsageRecords).isEqualTo(1);
         } finally {
             jdbc.execute("DROP TRIGGER reject_draft_event ON ai.outbox_event");
             jdbc.execute("DROP FUNCTION ai.reject_draft_event()");
@@ -490,9 +500,10 @@ class DraftReplyIT {
     @BeforeEach
     void prepareCleanDatabaseAndVerifiedSource() {
         events.deleteAll();
+        jdbc.update("DELETE FROM ai.model_usage");
         jobs.deleteAll();
         when(model.modelId()).thenReturn("test-draft-model");
-        when(model.generate(any())).thenReturn(VALID_OUTPUT);
+        when(model.generate(any())).thenReturn(modelResult(VALID_OUTPUT));
         when(knowledge.search(any(), anyString(), anyString())).thenReturn(List.of(SOURCE));
     }
 

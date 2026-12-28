@@ -46,6 +46,7 @@ public class DraftReplyService {
     private final AiResultEventRepository events;
     private final KnowledgeSearchPort knowledge;
     private final LanguageModelPort model;
+    private final ModelCallService modelCalls;
     private final ObjectMapper mapper;
     private final Clock clock;
     private final MeterRegistry metrics;
@@ -57,6 +58,7 @@ public class DraftReplyService {
             AiResultEventRepository events,
             KnowledgeSearchPort knowledge,
             LanguageModelPort model,
+            ModelCallService modelCalls,
             ObjectMapper mapper,
             Clock clock,
             MeterRegistry metrics,
@@ -66,6 +68,7 @@ public class DraftReplyService {
         this.events = events;
         this.knowledge = knowledge;
         this.model = model;
+        this.modelCalls = modelCalls;
         this.mapper = mapper;
         this.clock = clock;
         this.metrics = metrics;
@@ -181,8 +184,13 @@ public class DraftReplyService {
                             repair);
             String output;
             try {
-                metrics.counter("ai.draft.model.calls").increment();
-                output = model.generate(request);
+                output = modelCalls.generate(job, request);
+            } catch (ModelProviderException failure) {
+                int completedCalls = call;
+                if (!failure.providerCalled()) {
+                    completedCalls = call - 1;
+                }
+                return outcome(null, version, failure.code(), completedCalls, started);
             } catch (Exception unavailable) {
                 return outcome(null, version, "AI_MODEL_UNAVAILABLE", call, started);
             }
@@ -333,7 +341,7 @@ public class DraftReplyService {
         var job =
                 jobs.findForUpdate(claimed.getTenantId(), claimed.getId())
                         .orElseThrow(this::notFound);
-        job.recordModelUsage(outcome.calls(), outcome.latencyMs());
+        modelCalls.recordJobUsage(job, outcome.calls());
         var now = clock.instant();
         String type;
         Object data;
@@ -357,8 +365,8 @@ public class DraftReplyService {
             job.fail(outcome.error(), now);
             type = AiJobFailedV1.DRAFT_EVENT_TYPE;
             boolean retryable =
-                    Set.of("AI_KNOWLEDGE_UNAVAILABLE", "AI_MODEL_UNAVAILABLE")
-                            .contains(outcome.error());
+                    "AI_KNOWLEDGE_UNAVAILABLE".equals(outcome.error())
+                            || ModelProviderException.isRetryableCode(outcome.error());
             data =
                     new AiJobFailedV1(
                             job.getId(),

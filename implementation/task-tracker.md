@@ -1,8 +1,8 @@
 # Theo dõi task triển khai
 
-Cập nhật lần cuối: 2026-12-27
+Cập nhật lần cuối: 2026-12-28
 
-Milestone hiện tại: **DD-403 – Bản nháp dựa trên tri thức**
+Milestone hiện tại: **DD-404 – Bảo vệ provider và theo dõi chi phí**
 
 Đổi tên ngày 2026-12-25: module `ai-processing-service`, main class `AiProcessingApplication`,
 Worker dùng `AI_PROCESSING_URL`/`worker.processing-url`. Port, DB, API, queue và migration cũ giữ nguyên.
@@ -24,7 +24,7 @@ gửi lại chỉ một model call, sửa nội dung tạo job mới và stale, 
 của TicketOutboxPublisher khi bật thật và bổ sung unit test hồi quy. Không thay đổi DB local.
 Không đánh dấu toàn bộ DD-501/502 hoàn tất: draft, knowledge, reconciliation và recovery còn thiếu.
 
-Hoàn thành đã commit/push: **16/24 task (67%)**
+Hoàn thành đã commit/push: **17/24 task (71%)**
 
 File này theo dõi trạng thái bàn giao. Xem `backlog.md` để biết yêu cầu và acceptance criteria gốc; không thay thế các yêu cầu đó bằng bản tóm tắt này.
 
@@ -36,6 +36,23 @@ File này theo dõi trạng thái bàn giao. Xem `backlog.md` để biết yêu 
 - `[!]` Bị chặn hoặc cần quyết định.
 
 ## Task hiện tại
+
+### DD-404 – Bảo vệ provider và theo dõi chi phí
+
+Trạng thái: `[x]` Đã triển khai và kiểm thử ngày 2026-12-27; bàn giao commit/push theo yêu cầu ngày 2026-12-28.
+
+- Timeout, retry có điều kiện an toàn, circuit breaker và pool hữu hạn dùng chung cho analysis/draft.
+- Token vào/ra/cache, thời gian provider, chi phí ước tính và ledger từng physical attempt.
+- Giữ chỗ ngân sách tenant/ngày UTC trong PostgreSQL, mirror Redis có version; hết ngân sách không gọi provider.
+- Fake mặc định; HTTP gateway có contract riêng, không gọi API trả phí trong test.
+- Giữ FAILED/BUDGET_EXCEEDED cho tương thích state machine. Recovery job RUNNING và đối soát hóa đơn bỏ dở chưa thuộc DD-404.
+- Hướng dẫn dễ đọc: [DD-404](dd-404-model-protection.md).
+- Root offline `clean verify` trên bản sao source tách khỏi output IDE PASS: **327 test**, không lỗi/failure/skipped.
+  Identity 11 unit + 20 IT; Ticket 14 + 44; AI Processing 69 + 67; Knowledge 60 + 29; Worker 4 + 9.
+- 30 test mới: 12 policy, 6 HTTP gateway và 12 budget IT. Giữ kiểm tra rollback: phí đã gọi vẫn tồn tại
+  khi transaction finish/outbox bị rollback. Không gọi model trả phí hoặc ghi DB local.
+- Đối chiếu hash 334 file Java/SQL/YAML/build với bản kiểm thử: không khác biệt. Log `.local/dd404-root-verify.log`.
+  Lượt trước bị Docker tắt/RabbitMQ khởi động quá chậm không được tính là PASS; đã tăng startup timeout của test AnalysisIT và chạy lại toàn bộ.
 
 ### DD-403 – Bản nháp dựa trên tri thức
 
@@ -226,9 +243,9 @@ Tiến độ: **4/4**
 | [x] | DD-401 Vòng đời AI job | Job idempotent, input hash, state machine và service credential | `65799ea` |
 | [x] | DD-402 Phân tích ticket | Ngày 2 đã verify: prompt snapshot, fake model, schema/repair và result outbox | Bàn giao 2026-12-06 |
 | [x] | DD-403 Bản nháp dựa trên tri thức | Pipeline internal, retrieval/ACL/citation; 297 test PASS | Bàn giao 2026-12-27 |
-| [ ] | DD-404 Khả năng phục hồi/chi phí provider | Timeout, retry, circuit breaker và budget | - |
+| [x] | DD-404 Khả năng phục hồi/chi phí provider | Timeout/retry/circuit, token/cost và ngân sách; root 327 test PASS | Bàn giao 2026-12-28 |
 
-Tiến độ: **3/4**
+Tiến độ: **4/4**
 
 ## Epic 5 - Worker và projection
 

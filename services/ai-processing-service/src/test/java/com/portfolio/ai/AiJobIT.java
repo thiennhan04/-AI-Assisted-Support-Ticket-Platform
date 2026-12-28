@@ -51,7 +51,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
-@SpringBootTest
+@SpringBootTest(properties = "ai.model.budget-enabled=false")
 @AutoConfigureMockMvc
 @Testcontainers
 class AiJobIT {
@@ -95,6 +95,8 @@ class AiJobIT {
                 .executeWithoutResult(
                         transaction -> {
                             entities.createQuery("delete from AiResultEvent").executeUpdate();
+                            entities.createNativeQuery("DELETE FROM ai.model_usage")
+                                    .executeUpdate();
                             entities.createQuery("delete from AiJob").executeUpdate();
                         });
     }

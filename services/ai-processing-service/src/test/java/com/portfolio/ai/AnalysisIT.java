@@ -54,10 +54,20 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * Start with succeedsWhenModelReturnsValidJson. Business cases come before infrastructure cases.
  * Every test has its own data; source order is a reading guide, not an execution dependency.
  */
-@SpringBootTest(properties = {"ai.results.enabled=true", "ai.results.poll-ms=600000"})
+@SpringBootTest(
+        properties = {
+            "ai.results.enabled=true",
+            "ai.results.poll-ms=600000",
+            "ai.model.budget-enabled=false",
+            "ai.model.failure-threshold=100"
+        })
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Testcontainers
 class AnalysisIT {
+    private LanguageModelPort.GenerationResult modelResult(String output) {
+        return new LanguageModelPort.GenerationResult(output, 1, 1, 0, true);
+    }
+
     private static final String RESULT_QUEUE = "analysis-test.q";
     private static final String VALID_TICKET_INPUT =
             """
@@ -82,7 +92,8 @@ class AnalysisIT {
 
     @Container
     static final RabbitMQContainer RABBIT =
-            new RabbitMQContainer("rabbitmq:3.13-management-alpine");
+            new RabbitMQContainer("rabbitmq:3.13-management-alpine")
+                    .withStartupTimeout(java.time.Duration.ofMinutes(2));
 
     @Autowired AiJobService jobService;
     @Autowired AnalysisService analysisService;
@@ -94,6 +105,7 @@ class AnalysisIT {
     @Autowired ObjectMapper objectMapper;
     @Autowired EntityManager entityManager;
     @Autowired PlatformTransactionManager transactionManager;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate database;
     @MockitoBean LanguageModelPort languageModel;
 
     private final ServicePrincipal caller =
@@ -159,7 +171,8 @@ class AnalysisIT {
         // Given: the first response is invalid; the repair response is valid.
         var queuedJob = createQueuedJob(VALID_TICKET_INPUT);
         var jobId = queuedJob.getId();
-        when(languageModel.generate(any())).thenReturn("bad output", VALID_MODEL_OUTPUT);
+        when(languageModel.generate(any()))
+                .thenReturn(modelResult("bad output"), modelResult(VALID_MODEL_OUTPUT));
 
         // When
         var completedJob = analysisService.execute(caller, jobId);
@@ -176,7 +189,8 @@ class AnalysisIT {
         // Given
         var queuedJob = createQueuedJob(VALID_TICKET_INPUT);
         var jobId = queuedJob.getId();
-        when(languageModel.generate(any())).thenReturn("bad output", VALID_MODEL_OUTPUT);
+        when(languageModel.generate(any()))
+                .thenReturn(modelResult("bad output"), modelResult(VALID_MODEL_OUTPUT));
 
         // When
         analysisService.execute(caller, jobId);
@@ -201,7 +215,7 @@ class AnalysisIT {
         // Given: both the initial response and any repair response are invalid.
         var queuedJob = createQueuedJob(VALID_TICKET_INPUT);
         var jobId = queuedJob.getId();
-        when(languageModel.generate(any())).thenReturn("secret invalid content");
+        when(languageModel.generate(any())).thenReturn(modelResult("secret invalid content"));
 
         // When
         var failedJob = analysisService.execute(caller, jobId);
@@ -304,7 +318,7 @@ class AnalysisIT {
                 .thenAnswer(
                         invocation -> {
                             retirePrompt(promptId);
-                            return VALID_MODEL_OUTPUT;
+                            return modelResult(VALID_MODEL_OUTPUT);
                         });
 
         // When
@@ -362,7 +376,7 @@ class AnalysisIT {
         // Given
         var queuedJob = createQueuedJob(VALID_TICKET_INPUT);
         var jobId = queuedJob.getId();
-        when(languageModel.generate(any())).thenReturn("invalid output");
+        when(languageModel.generate(any())).thenReturn(modelResult("invalid output"));
         analysisService.execute(caller, jobId);
 
         // When
@@ -410,7 +424,7 @@ class AnalysisIT {
                             boolean transactionIsOpen =
                                     TransactionSynchronizationManager.isActualTransactionActive();
                             assertThat(transactionIsOpen).isFalse();
-                            return VALID_MODEL_OUTPUT;
+                            return modelResult(VALID_MODEL_OUTPUT);
                         });
 
         // When
@@ -437,6 +451,12 @@ class AnalysisIT {
             var savedJob = jobRepository.findById(jobId).orElseThrow();
             assertThat(savedJob.getStatus()).isEqualTo(AiJobStatus.RUNNING);
             assertThat(eventRepository.count()).isZero();
+            Integer durableUsageRecords =
+                    database.queryForObject(
+                            "SELECT count(*) FROM ai.model_usage WHERE ai_job_id = ? AND status = 'SUCCEEDED'",
+                            Integer.class,
+                            jobId);
+            assertThat(durableUsageRecords).isEqualTo(1);
         } finally {
             // Always remove the test-only failure trigger.
             executeSqlInTransaction("DROP TRIGGER IF EXISTS reject_test_outbox ON ai.outbox_event");
@@ -458,7 +478,7 @@ class AnalysisIT {
                             boolean allowedToFinish =
                                     allowModelToFinish.await(10, TimeUnit.SECONDS);
                             assertThat(allowedToFinish).isTrue();
-                            return VALID_MODEL_OUTPUT;
+                            return modelResult(VALID_MODEL_OUTPUT);
                         });
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -540,9 +560,10 @@ class AnalysisIT {
     @BeforeEach
     void resetDatabaseModelAndResultQueue() {
         eventRepository.deleteAll();
+        database.update("DELETE FROM ai.model_usage");
         jobRepository.deleteAll();
         when(languageModel.modelId()).thenReturn("test-model-v1");
-        when(languageModel.generate(any())).thenReturn(VALID_MODEL_OUTPUT);
+        when(languageModel.generate(any())).thenReturn(modelResult(VALID_MODEL_OUTPUT));
 
         rabbitAdmin.deleteQueue(RESULT_QUEUE);
         rabbitAdmin.declareQueue(new Queue(RESULT_QUEUE, false));

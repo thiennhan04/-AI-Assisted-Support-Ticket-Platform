@@ -12,6 +12,10 @@
 
 ## 2. Cách đặt tên
 
+Với code mới, ưu tiên người mới đọc: `if/else` có ngoặc `{}`, biến trung gian có tên rõ vai trò,
+không lồng nhiều phép gọi nghiệp vụ trong một biểu thức. Comment mô tả lý do/nghiệp vụ;
+không tạo thêm class chỉ để chứa một method đang thuộc trách nhiệm của service hiện tại.
+
 - Command: dùng động từ, ví dụ `CreateTicketCommand`.
 - Result/query: `TicketDetail`, `TicketPageQuery`.
 - Port: tên capability, ví dụ `LanguageModelPort`, `KnowledgeSearchPort`.

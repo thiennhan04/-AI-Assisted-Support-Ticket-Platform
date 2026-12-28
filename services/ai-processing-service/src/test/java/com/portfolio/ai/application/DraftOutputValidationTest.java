@@ -22,6 +22,7 @@ class DraftOutputValidationTest {
     @Mock AiResultEventRepository events;
     @Mock KnowledgeSearchPort knowledge;
     @Mock LanguageModelPort model;
+    @Mock ModelCallService modelCalls;
     @Mock Clock clock;
     @Mock MeterRegistry metrics;
     @Mock PlatformTransactionManager transactions;
@@ -41,6 +42,7 @@ class DraftOutputValidationTest {
                         events,
                         knowledge,
                         model,
+                        modelCalls,
                         mapper,
                         clock,
                         metrics,

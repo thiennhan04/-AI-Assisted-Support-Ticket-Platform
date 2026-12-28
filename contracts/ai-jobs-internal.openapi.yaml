@@ -173,3 +173,9 @@ components:
         model: {type: string, nullable: true}
         modelCallCount: {type: integer, minimum: 0, maximum: 2}
         modelLatencyMs: {type: integer, format: int64, minimum: 0}
+        providerAttemptCount: {type: integer, minimum: 0, description: Physical provider attempts including transport retries; distinct from the maximum two schema passes}
+        inputTokens: {type: integer, format: int64, minimum: 0}
+        outputTokens: {type: integer, format: int64, minimum: 0}
+        cachedInputTokens: {type: integer, format: int64, minimum: 0}
+        estimatedCostUsd: {type: number, minimum: 0, description: Estimated charged USD including conservative maximum charges for unknown outcomes; not a provider invoice}
+        usageEstimated: {type: boolean, description: True for fake/estimated usage or an unknown provider outcome}

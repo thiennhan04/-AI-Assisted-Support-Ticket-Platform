@@ -29,6 +29,7 @@ public class AnalysisService {
     private final AnalysisPromptRepository prompts;
     private final AiResultEventRepository events;
     private final LanguageModelPort model;
+    private final ModelCallService modelCalls;
     private final ObjectMapper mapper;
     private final Clock clock;
     private final MeterRegistry metrics;
@@ -39,6 +40,7 @@ public class AnalysisService {
             AnalysisPromptRepository prompts,
             AiResultEventRepository events,
             LanguageModelPort model,
+            ModelCallService modelCalls,
             ObjectMapper mapper,
             Clock clock,
             MeterRegistry metrics,
@@ -47,6 +49,7 @@ public class AnalysisService {
         this.prompts = prompts;
         this.events = events;
         this.model = model;
+        this.modelCalls = modelCalls;
         this.mapper = mapper;
         this.clock = clock;
         this.metrics = metrics;
@@ -81,10 +84,15 @@ public class AnalysisService {
         for (int callNumber = 1; callNumber <= 2; callNumber++) {
             boolean repair = callNumber == 2;
             var request = modelRequest(job, input, repair);
-            metrics.counter("ai.analysis.model.calls").increment();
             String output;
             try {
-                output = model.generate(request);
+                output = modelCalls.generate(job, request);
+            } catch (ModelProviderException failure) {
+                int completedCalls = callNumber;
+                if (!failure.providerCalled()) {
+                    completedCalls = callNumber - 1;
+                }
+                return outcome(null, contentVersion, failure.code(), completedCalls, started);
             } catch (Exception providerFailure) {
                 // Provider messages may contain ticket content or secrets; never persist them.
                 return outcome(null, contentVersion, "AI_MODEL_UNAVAILABLE", callNumber, started);
@@ -127,12 +135,16 @@ public class AnalysisService {
                                 () ->
                                         new AiJobException(
                                                 "AI_JOB_NOT_FOUND", 404, "AI job was not found"));
-        if (!job.getRequestedBy().equals(caller.requestedBy()))
+        if (!job.getRequestedBy().equals(caller.requestedBy())) {
             throw new AiJobException("AI_JOB_NOT_FOUND", 404, "AI job was not found");
-        if (job.getJobType() != AiJobType.ANALYZE_TICKET)
+        }
+        if (job.getJobType() != AiJobType.ANALYZE_TICKET) {
             throw new AiJobException(
                     "AI_JOB_TYPE_UNSUPPORTED", 409, "Only ticket analysis can run here");
-        if (job.getStatus() != AiJobStatus.QUEUED) return new Claim(job, false);
+        }
+        if (job.getStatus() != AiJobStatus.QUEUED) {
+            return new Claim(job, false);
+        }
         var activePrompt =
                 prompts.findByTenantIdAndJobTypeAndStatus(
                         caller.tenantId(), AiJobType.ANALYZE_TICKET.name(), "ACTIVE");
@@ -157,8 +169,9 @@ public class AnalysisService {
         if (version == null
                 || !version.isIntegralNumber()
                 || !version.canConvertToLong()
-                || version.longValue() < 0)
+                || version.longValue() < 0) {
             throw new IllegalArgumentException("Invalid content version");
+        }
         var sanitized = mapper.createObjectNode();
         sanitized.put("subject", subject);
         sanitized.put("description", description);
@@ -171,7 +184,7 @@ public class AnalysisService {
         var version = outcome.contentVersion();
         var errorCode = outcome.errorCode();
         var job = jobs.findForUpdate(claimed.getTenantId(), claimed.getId()).orElseThrow();
-        job.recordModelUsage(outcome.calls(), outcome.latencyMs());
+        modelCalls.recordJobUsage(job, outcome.calls());
         var now = clock.instant();
         Object data;
         String type;
@@ -199,7 +212,7 @@ public class AnalysisService {
                             job.getSubjectId(),
                             version,
                             errorCode,
-                            "AI_MODEL_UNAVAILABLE".equals(errorCode),
+                            ModelProviderException.isRetryableCode(errorCode),
                             job.getAttemptCount(),
                             now);
         }
